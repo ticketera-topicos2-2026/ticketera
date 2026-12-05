@@ -230,8 +230,9 @@ same orders, preference text and index version before the cached result expires.
 
 ### Requirement: Models receive no personal data
 
-The service SHALL send to the chat and embedding models only public event data and the preference text. It MUST NOT send
-them user identifiers, order data or tokens.
+The service SHALL send to the chat and embedding models only public event data, the preference text and the titles of
+the events the user bought, with nothing that identifies the user. It MUST NOT send them user identifiers, order
+identifiers, amounts, ticket codes or tokens.
 
 #### Scenario: Request content sent to the models
 

@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.6.0 |
-| Estado | Aprobado por el equipo (reuniones del 2026-10-27 y del 2026-11-17, y acuerdo del 2026-11-08) |
-| Última actualización | 2026-11-23 |
+| Versión | 0.7.0 |
+| Estado | Aprobado por el equipo (reuniones del 2026-10-27 y del 2026-11-17, acuerdo del 2026-11-08 y votación del 2026-12-04) |
+| Última actualización | 2026-12-05 |
 | Responsable del documento | Integrante A |
-| Fuentes | Consigna «Trabajo final de Tópicos II – 2026»; notas de la clase (lineamiento y profundización); actas de las reuniones del equipo del 2026-10-27 y del 2026-11-17; acuerdo del equipo del 2026-11-08 (grupo de WhatsApp) |
+| Fuentes | Consigna «Trabajo final de Tópicos II – 2026»; notas de la clase (lineamiento y profundización); actas de las reuniones del equipo del 2026-10-27 y del 2026-11-17; acuerdo del equipo del 2026-11-08 (grupo de WhatsApp); planilla de decisiones del equipo, pestaña «7 Etapa II» (2026-12-04) |
 
 > Este plan es un documento vivo. Solo se modifica mediante Pull Request, siguiendo el
 > procedimiento de la sección 10. Cada cambio se registra en la sección 11.
@@ -57,6 +57,10 @@ Estos nombres forman parte del lenguaje ubicuo y se usan igual en specs y códig
 | II | Integración con sistema de recomendación y cache |
 | III · Escalabilidad | Colas de venta, devoluciones, búsqueda avanzada y stress test |
 
+Por D-40, la Etapa II del proyecto se limita a recomendaciones semánticas con RAG en el servicio `recommendation`,
+con cache en la memoria del servicio. La pasarela de pagos, las pantallas de React y el cierre de
+`project-bootstrap` quedan pendientes (7.4).
+
 ### 1.3 Fuera de alcance (non-goals propuestos)
 
 - Pasarelas de pago reales: los pagos se simulan.
@@ -106,9 +110,9 @@ No se debaten: definen el marco dentro del cual se toman las decisiones de la se
 | ID | Desafío | Etapa | Enfoque propuesto |
 |---|---|---|---|
 | DT-01 | Evitar la doble venta: locks optimistas o pesimistas, transacciones distribuidas, claves de idempotencia. | I | Reserva y orden en el mismo contexto (transacción local); claves de idempotencia; Saga para flujos entre servicios. |
-| DT-02 | Arquitectura de microservicios: límites, comunicación sync/async, fallos parciales, consistencia eventual, despliegue independiente. | I a III | Límites por DDD; REST en la Etapa I; eventos de integración con RabbitMQ desde la II. |
+| DT-02 | Arquitectura de microservicios: límites, comunicación sync/async, fallos parciales, consistencia eventual, despliegue independiente. | I a III | Límites por DDD; REST en las Etapas I y II; eventos de integración con RabbitMQ, previstos desde la II, diferidos por D-40. |
 | DT-03 | Bitácora de solicitudes HTTP con medición de tiempos. | I | Middleware en cada servicio: timer → autenticación → registro de resultado y duración → respuesta. |
-| DT-04 | Estrategias de cache: qué, dónde, invalidación y TTL. | II | Redis; el design cubre las cuatro dimensiones. |
+| DT-04 | Estrategias de cache: qué, dónde, invalidación y TTL. | II | Cache en la memoria del servicio `recommendation` (D-40; SR-12 del design de `e2-semantic-recommendations`): resultados y embeddings, con TTL, invalidación por versión del índice y tamaño máximo. Redis, previsto antes, no entra en la Etapa II. |
 | DT-05 | Colas de venta: infraestructura, *backpressure*, procesamiento asíncrono y notificaciones en tiempo real. | III | RabbitMQ y WebSocket o SSE. |
 
 ### 2.4 Entregables de la consigna
@@ -218,8 +222,8 @@ Hipótesis inicial, a validar en el Event Storming (los nombres en código van e
 | `identity` | Genérico | Usuarios, roles y autenticación (Keycloak) | I |
 | `catalog` | Soporte | Eventos, tipos, sedes, zonas, mapa de asientos, participantes, publicación | I |
 | `sales` | **Núcleo** | Disponibilidad, reservas temporales, órdenes, tickets, idempotencia; devoluciones en la III | I |
-| `payments` | Genérico | Pasarela de pagos simulada e idempotente (*Legacy Wrapper*) | II (en la I, solo el esqueleto con `/health`) |
-| `recommendation` | Soporte | Recomendaciones según historial y preferencias | II |
+| `payments` | Genérico | Pasarela de pagos simulada e idempotente (*Legacy Wrapper*) | Prevista para la II; pendiente por D-40 (por ahora, solo el esqueleto con `/health`) |
+| `recommendation` | Soporte | Recomendaciones semánticas (RAG) según historial y preferencias, con un índice de Chroma embebido que se reconstruye desde la API pública de `catalog`, sin base en PostgreSQL (D-40) | II |
 | `search` | Soporte | Índice de búsqueda alimentado por eventos del catálogo | III |
 | `sales-queue` | Soporte | Sala de espera, posición en la cola, notificaciones | III |
 
@@ -227,8 +231,8 @@ Reservas, órdenes y disponibilidad quedan juntas en `sales` para que reservar u
 ocurran en una **transacción local**, sin transacción distribuida justo donde está el riesgo de doble venta.
 
 En la Etapa I la compra no tiene paso de pago: pasa de reservada a confirmada y emite el ticket en una sola
-solicitud idempotente (D-25). El design de la compra documenta como *non-goal* dónde entra el
-`PaymentProvider` en la Etapa II.
+solicitud idempotente (D-25). El design de la compra documenta como *non-goal* dónde entraría el
+`PaymentProvider`; la pasarela, prevista para la Etapa II, queda pendiente por D-40.
 
 ### 4.2 Vista general (Etapa I)
 
@@ -310,13 +314,16 @@ El dominio no depende de nada externo: por eso se puede testear con pytest sin l
 |---|---|---|
 | I | REST sincrónico con claves de idempotencia | Compra (sin paso de pago, D-25), consultas al catálogo |
 | I | Eventos de integración **documentados** en el design | Contrato preparado para la mensajería |
-| II | RabbitMQ (asíncrono, consistencia eventual) | El historial de compras alimenta `recommendation` |
+| II | REST sincrónico, sin RabbitMQ ni Redis (D-40) | `recommendation` lee la API pública de `catalog` para su índice y pide a `sales` las órdenes del usuario con su token (D-41) |
 | III | RabbitMQ + WebSocket o SSE | Cola de venta con posición en tiempo real; índice de `search` |
 
 - **Concurrencia e idempotencia (D-30)**: en la Etapa I no hay Redis ni cache. PostgreSQL es el árbitro de la
   doble venta (restricción de unicidad o actualización condicional). La clave de idempotencia (header
   `Idempotency-Key`, generada por el cliente) se guarda en la base de `sales`, en la misma transacción que la
   orden. El mecanismo exacto, con `expires_at` para las reservas, va en el design de `e1-idempotent-purchase`.
+- **Etapa II (D-40)**: RabbitMQ (D-07) y Redis (D-30) no entran en la Etapa II. `recommendation` alimenta su
+  índice leyendo la API pública de `catalog` cada 60 segundos, en lugar de eventos de dominio (ADR-0012); los
+  eventos de integración documentados en la Etapa I esperan a una etapa posterior.
 - **Identidad e inventario (D-28)**: el `CLIENT` se identifica por el `sub` del JWT del realm `ticketera`.
   `sales` tiene su propio inventario, que solo carga `ADMIN`, con `event_id` como *opaque reference*, y nunca
   lee la base de `catalog`.
@@ -340,17 +347,19 @@ Según D-23 (change `e1-request-log`, Integrante B):
 
 | Etapa | Contenedores que se agregan |
 |---|---|
-| II | `redis` (cache, D-30), `rabbitmq` (mensajería), `recommendation` |
+| II | `recommendation`, con su índice de Chroma en un volumen y sin base en `database` (D-40); `redis` y `rabbitmq`, previstos antes, no entran en la Etapa II |
 | III | `sales-queue`, `search` (motor según D-21); pruebas de estrés según D-22 |
 
-En la Etapa II, `payments` deja de ser un esqueleto e implementa la pasarela de pagos (D-25).
+En la Etapa II, `payments` iba a dejar de ser un esqueleto e implementar la pasarela de pagos (D-25); por D-40
+sigue como esqueleto y la pasarela queda pendiente.
 
 ---
 
 ## 5. Decisiones propuestas
 
-Estado según las actas de las reuniones del equipo del 2026-10-27 y del 2026-11-17 (videollamada), y el acuerdo
-del equipo del 2026-11-08 (grupo de WhatsApp):
+Estado según las actas de las reuniones del equipo del 2026-10-27 y del 2026-11-17 (videollamada), el acuerdo
+del equipo del 2026-11-08 (grupo de WhatsApp) y la votación del 2026-12-04 en la planilla de decisiones del equipo
+(pestaña «7 Etapa II»):
 
 - **Aprobada**: se aprobó la propuesta.
 - **Aprobada con cambios**: se aprobó la propuesta con los cambios del acta; la columna Propuesta muestra lo aprobado.
@@ -372,7 +381,7 @@ de proceso quedan en este plan y en el acta. Al aprobarse una decisión se actua
 | D-04 | API Gateway | NGINX | Kong, Traefik | Aprobada · [ADR-0003](adr/adr-0003-api-gateway-nginx.md) |
 | D-05 | Contenedores | Uno por microservicio | Monolito modular en un contenedor | Aprobada · [ADR-0004](adr/adr-0004-contenedor-y-base-logica-por-servicio.md) |
 | D-06 | Base de datos | Un contenedor PostgreSQL, una base lógica y credenciales por servicio; la variante con Redis se resolvió en D-30 | Un contenedor por base | Aprobada · [ADR-0004](adr/adr-0004-contenedor-y-base-logica-por-servicio.md) |
-| D-07 | Mensajería | RabbitMQ desde la Etapa II | Kafka; mensajería desde la Etapa I | Aprobada |
+| D-07 | Mensajería | RabbitMQ desde la Etapa II; D-40 lo difiere: no entra en la Etapa II | Kafka; mensajería desde la Etapa I | Aprobada; diferida por D-40 |
 | D-15 | Herramientas de Python | uv, SQLAlchemy 2 + Alembic, Ruff, mypy, pytest + pytest-cov | pip, Poetry, SQLModel, pyright | Aprobada |
 | D-16 | Herramientas de frontend | Vitest + React Testing Library; Tailwind CSS con shadcn/ui, que se instala en el primer change con pantallas (el esqueleto solo tiene la página de estado) | Jest; MUI; sin librería de componentes | Aprobada |
 | D-17 | Arquitectura interna de los servicios | Hexagonal (puertos y adaptadores) | Capas tradicionales (routers → servicios → modelos ORM) | Aprobada · [ADR-0005](adr/adr-0005-arquitectura-hexagonal.md) |
@@ -380,12 +389,13 @@ de proceso quedan en este plan y en el acta. Al aprobarse una decisión se actua
 | D-22 | Stress test (Etapa III) | Se decide en la Etapa III | k6 o Locust | Aprobada |
 | D-23 | Bitácora HTTP y observabilidad | Middleware en cada servicio que escribe una línea JSON a stdout (campos en inglés; usuario = `sub` del token); *correlation id* generado siempre por el gateway; Loki + Grafana con Alloy, imágenes ancladas por digest y Grafana solo en `127.0.0.1`. Change `e1-request-log` | Insertar en PostgreSQL desde cada handler; OpenTelemetry completo; solo `docker compose logs` | Aprobada · ADR en `e1-request-log` |
 | D-24 | Tests de API y contrato | Una colección de tests de API por change en `tests/api/<servicio>/`, con Bruno, que corre en la CI contra el gateway; *contract test* entre el `openapi.yaml` acordado y el que genera FastAPI, como check obligatorio. Cambiar de herramienta requiere un ADR nuevo | — | Aprobada · ADR en el primer change e1 con endpoints |
-| D-25 | Pasarela de pagos | `payments` como *Legacy Wrapper* en la Etapa II; en la Etapa I la compra pasa de reservada a confirmada y emite el ticket en una sola solicitud idempotente, sin paso de pago; el esqueleto de `payments` queda solo con `/health` | Pasarela de pagos en la Etapa I (propuesta original) | Aprobada con la alternativa · ADR en `e1-idempotent-purchase` |
+| D-25 | Pasarela de pagos | `payments` como *Legacy Wrapper* en la Etapa II, que D-40 deja pendiente; en la Etapa I la compra pasa de reservada a confirmada y emite el ticket en una sola solicitud idempotente, sin paso de pago; el esqueleto de `payments` queda solo con `/health` | Pasarela de pagos en la Etapa I (propuesta original) | Aprobada con la alternativa · ADR en `e1-idempotent-purchase` |
 | D-29 | Versión en las rutas públicas | `/api/<servicio>/`, sin versión en las rutas; el bootstrap no cambia | Versión en la ruta, como en la diapositiva 14 de la Clase 7 (propuesta original) | Aprobada con la alternativa · ADR en `project-bootstrap` (grupo 2) |
-| D-30 | Redis en la Etapa I | Sin Redis ni cache en la Etapa I (Redis entra en la II para cache); PostgreSQL es el árbitro de la doble venta (restricción de unicidad o actualización condicional) y la *idempotency key* se guarda en la base de `sales`, en la misma transacción que la orden | Redis 7 con SETNX y reservas con TTL desde la Etapa I | Aprobada con cambios · ADR en `e1-idempotent-purchase` |
+| D-30 | Redis en la Etapa I | Sin Redis ni cache en la Etapa I (Redis entra en la II para cache; D-40 lo deja fuera de la Etapa II y la cache va en la memoria de `recommendation`); PostgreSQL es el árbitro de la doble venta (restricción de unicidad o actualización condicional) y la *idempotency key* se guarda en la base de `sales`, en la misma transacción que la orden | Redis 7 con SETNX y reservas con TTL desde la Etapa I | Aprobada con cambios · ADR en `e1-idempotent-purchase` |
 | D-33 | Esqueleto de referencia de los servicios | Lo fija el `design.md` de `e1-idempotent-purchase`; su implementación inicializa Alembic, escribe las reglas en `AGENTS.md` y agrega import-linter al job quality. Los otros servicios lo adoptan en su primer change de features; el bootstrap no cambia | — | Aprobada · dentro del [ADR-0005](adr/adr-0005-arquitectura-hexagonal.md) |
 | D-34 | Versión de PostgreSQL | PostgreSQL 18 (`postgres:18-alpine` anclado por digest, volumen en `/var/lib/postgresql`) | `postgres:16` (ejemplo de la diapositiva 45) | Aprobada |
 | D-38 | Identidad visual del frontend | «GoPass», con el eslogan «Viví tus eventos. Conseguí tus entradas.», solo en la interfaz: el repositorio, los servicios y el dominio siguen llamándose `ticketera`. Paleta: primario `#2563EB`, secundario `#7C3AED`, fondo `#F8FAFC`, texto `#111827`, texto secundario `#64748B`, éxito `#22C55E`, alerta `#F59E0B`, error `#EF4444`, y el degradado del primario al secundario. Tipografías Plus Jakarta Sans (títulos) e Inter (texto), servidas por el frontend con `@fontsource`. Logo propio en SVG (un ticket con una estrella). Interfaz limpia, esquinas de 16 a 24 px, sombras suaves y animaciones que respetan `prefers-reduced-motion`. En el primer change con pantallas, la paleta y las tipografías pasan a ser los tokens de Tailwind CSS (D-16). Las pantallas usan datos y fotos de ejemplo con licencia libre, nunca artistas ni festivales reales | — | Aprobada |
+| D-42 | Modelos de la Etapa II | Plan gratuito de Gemini para chat y embeddings, detrás de puertos; adaptadores falsos en la CI y cuando no hay clave, así `docker compose up` funciona sin ella. Votada el 2026-12-04 con D-40 | Ollama local; Groq; OpenAI | Aprobada · ADR-0012 en `e2-semantic-recommendations` |
 
 ### 5.2 Proceso y organización
 
@@ -410,13 +420,17 @@ de proceso quedan en este plan y en el acta. Al aprobarse una decisión se actua
 | D-36 | Idioma de los documentos del repositorio | `AGENTS.md` en inglés; `CONTRIBUTE.md` y la plantilla de pull request en español; issues con título en inglés y cuerpo en español (complementa D-09) | — | Aprobada |
 | D-37 | Cuándo hace falta una issue | Para cada change de OpenSpec (`Refs #n` en el pull request de planificación y `Closes #n` en el de implementación), cada grupo de tareas del bootstrap, refactorizaciones en varios archivos, correcciones que cambian comportamiento y cambios en la CI, en Docker Compose o en configuración compartida. Sin issue: erratas, redacción, formato, correcciones pedidas en una revisión y subas de versión menores, con «Sin issue: cambio menor» y el motivo en el pull request | — | Aprobada |
 | D-39 | Arranque en paralelo | Cada integrante arranca en paralelo sus features de la Etapa I, sin esperar el design de `e1-idempotent-purchase`; el bootstrap se reparte por área (A: grupos 1, 2 y 7; B: grupos 3 y 4; C: grupos 5 y 6), y el Event Storming corre en paralelo, no antes. Acordado por el equipo el 2026-11-08 en el grupo de WhatsApp; ajusta el orden de D-28 | Esperar el design de `e1-idempotent-purchase` y hacer el Event Storming antes (D-28 original) | Aprobada |
+| D-40 | Alcance de la Etapa II | Solo recomendaciones semánticas con RAG en el servicio `recommendation` (change `e2-semantic-recommendations`, issue #62), con cache en la memoria del servicio (DT-04) y sin RabbitMQ ni Redis: `recommendation` lee la API pública del catálogo. La pasarela de pagos (D-25), las pantallas de React (D-28) y el cierre de `project-bootstrap` quedan pendientes. Votada el 2026-12-04 en la planilla de decisiones del equipo (pestaña «7 Etapa II»): A y C votaron «De acuerdo»; B la aprobó ese día en el grupo de WhatsApp y todavía no la marcó en la planilla | Un agente conversacional; la Etapa II original de 7.4 (eventos de integración con RabbitMQ, recomendaciones, estrategia de cache y pasarela de pagos) | Aprobada |
+| D-41 | Excepción al core en la Etapa II | La única: un `GET /orders` de solo lectura en `sales`, que lista las órdenes del `sub` del token y da el historial de compras a las recomendaciones. Votada el 2026-12-04 con D-40 | Recomendaciones sin historial | Aprobada |
+| D-43 | Reparto de la Etapa II | Como en el `tasks.md` de `e2-semantic-recommendations`: A, esqueleto del servicio, plataforma e integración final con ADR-0012; B, lector del catálogo, embeddings, índice de Chroma y datos de ejemplo; C, historial de órdenes en `sales`, caso de uso de recomendación y cache. Ajusta D-08 para la Etapa II. Votada el 2026-12-04 con D-40 | Otro reparto | Aprobada |
 
 ### 5.3 Puntos abiertos de las decisiones aprobadas
 
 - **D-23**: la retención y los campos excluidos (tokens, datos de pago) se definen en su ADR.
 - **D-24**: el nombre del check y la herramienta de comparación del *contract test* se definen en el design
   del primer change e1 con endpoints.
-- **D-25**: para la Etapa II, decidir si existe un estado «pago pendiente».
+- **D-25**: decidir si existe un estado «pago pendiente». Iba a resolverse en la Etapa II; queda pendiente junto con
+  la pasarela de pagos (D-40).
 - **D-28**: las primeras pruebas de `sales` van sin autenticación y el JWT se agrega después. Quedan abiertos:
   - (a) sin token, el `CLIENT` de la orden es un valor fijo de prueba, nunca un header que mande el cliente;
   - (b) si se puede integrar a `main` código sin autenticación (el grilling recomendó que no, porque el
@@ -588,14 +602,16 @@ ADR que se escriben dentro del change que implementa la decisión, como una tare
 | D-29 · Rutas sin versión | `project-bootstrap`, grupo 2 (rutas del gateway) | A |
 | D-30 · Concurrencia e idempotencia sobre PostgreSQL | `e1-idempotent-purchase` | C |
 
-### 7.4 Etapas II y III (preliminar)
+### 7.4 Etapas II y III (la III, preliminar)
 
 | Etapa | Changes previstos |
 |---|---|
-| II | `e2-integration-events` (RabbitMQ), `e2-recommendations`, `e2-cache-strategy`; la pasarela de pagos en `payments` (D-25), que decide si existe un estado «pago pendiente» |
+| II | `e2-semantic-recommendations` (issue #62; D-40 a D-43): del 2026-12-07 al 2026-12-12, con el 2026-12-13 de reserva y entrega el 2026-12-14. Quedan pendientes `e2-integration-events` (RabbitMQ), `e2-cache-strategy` y la pasarela de pagos en `payments` (D-25), que decide si existe un estado «pago pendiente» |
 | III | `e3-sales-queue`, `e3-refunds`, `e3-advanced-search`, `e3-stress-test` |
 
-Su planificación detallada y el reparto se agregan a este documento al cerrar la etapa anterior.
+La planificación detallada y el reparto de la Etapa II están en el `tasks.md` de `e2-semantic-recommendations`
+(D-43); ADR-0012 (D-40, D-42) se escribe en ese change, a cargo de A (D-27). La planificación y el reparto de la
+Etapa III se agregan a este documento al cerrar la Etapa II.
 
 ---
 
@@ -673,6 +689,7 @@ ticketera/
 | 0.4.0 | 2026-10-28 | Aprobación del plan según el acta de la reunión del 2026-10-27: D-01 a D-22 aprobadas; nuevas decisiones D-23 a D-34 con sus puntos abiertos; `payments` pasa a la Etapa II y la compra de la Etapa I no tiene paso de pago; Etapa I reordenada con los changes de D-31, primero la compra idempotente, y pantallas de React obligatorias; solo `gateway` y `frontend` publican puertos, en `127.0.0.1`; entorno virtual de Python en `/opt/venv`; PostgreSQL 18; ADR según D-27 en `docs/adr/`; tests de API en `tests/api/`. Propuesta adoptada de Integrante B: Tailwind CSS con shadcn/ui (D-16). Propuestas adoptadas de Integrante C: bitácora HTTP y observabilidad, tests de API y contrato, pasarela de pagos en la Etapa II e idempotencia sobre PostgreSQL (D-23, D-24, D-25 y D-30) | Integrante A | — |
 | 0.5.0 | 2026-11-17 | Aprobación según el acta de la reunión del equipo del 2026-11-17 (videollamada): D-35 (cada autor integra su pull request), D-36 (idioma de `AGENTS.md`, `CONTRIBUTE.md`, la plantilla de pull request y las issues) y D-37 (cuándo hace falta una issue), aplicadas desde el grupo 1 del bootstrap. Propuesta adoptada de Integrante B: identidad visual GoPass (D-38) | Integrante B | — |
 | 0.6.0 | 2026-11-23 | Acuerdo del equipo del 2026-11-08 (grupo de WhatsApp): cada integrante arranca en paralelo sus features de la Etapa I, sin esperar el design de `e1-idempotent-purchase`; el bootstrap se reparte por área y el Event Storming corre en paralelo, no antes (nueva decisión D-39). Se ajustan D-28, el descubrimiento del dominio (7.2) y la Etapa I (7.3), y se cierra el punto abierto de D-33 | Integrante A | — |
+| 0.7.0 | 2026-12-05 | Votación del 2026-12-04 en la planilla de decisiones del equipo (pestaña «7 Etapa II»): A y C votaron «De acuerdo»; B aprobó ese día en el grupo de WhatsApp y todavía no marcó la planilla. Nuevas decisiones D-40 (la Etapa II es solo recomendaciones semánticas con RAG en `recommendation`; pagos, pantallas de React y cierre del bootstrap pendientes), D-41 (`GET /orders` de solo lectura en `sales`), D-42 (plan gratuito de Gemini, con adaptadores falsos) y D-43 (reparto de la Etapa II). Se ajustan 1.2, DT-02, DT-04, 4.1, 4.5, 4.7, D-07, D-25 y su punto abierto, D-30 y 7.4 | Integrante A | — |
 
 ---
 

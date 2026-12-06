@@ -336,3 +336,50 @@ async def test_past_event_in_history_still_guides_recommendations() -> None:
         EventId("evt-future-comedy"),
         EventId("evt-future-sports"),
     ]
+
+
+async def test_event_started_after_last_refresh_is_excluded() -> None:
+    """Req: Past and already bought events are never recommended.
+    Scenario: Event that started after the last refresh.
+    """
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    started_event = catalog_event("evt-started", starts_at=STARTS_AT)
+    future_event = catalog_event("evt-future", starts_at=STARTS_AT + timedelta(hours=2))
+    await _publish_events(store, emb, [(True, started_event), (True, future_event)])
+
+    # Clock is past `evt-started`'s starts_at without a refresh since publishing
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT + timedelta(minutes=1),
+    )
+    result = await use_case.execute(_caller())
+
+    assert [i.event.event_id for i in result.items] == [EventId("evt-future")]
+
+
+async def test_already_bought_event_is_excluded() -> None:
+    """Req: Past and already bought events are never recommended - Scenario: Event already bought."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    bought = catalog_event("evt-bought", title="Rock 1", event_type="CONCERT", description="Rock")
+    other = catalog_event("evt-other", title="Rock 2", event_type="CONCERT", description="Rock")
+    await _publish_events(store, emb, [(True, bought), (True, other)])
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({"usr-1": [EventId("evt-bought")]}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller(), preference_text="rock")
+
+    assert [i.event.event_id for i in result.items] == [EventId("evt-other")]

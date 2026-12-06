@@ -26,6 +26,10 @@ body:json {
   }
 }
 
+script:post-response {
+  bru.setVar("purchasedOrderId", res.body.order_id);
+}
+
 assert {
   res.status: eq 201
   res.body.order_id: isDefined

@@ -4,6 +4,7 @@ import hashlib
 import uuid
 from dataclasses import dataclass
 
+from sales.application.dtos import OrderSummaryPageDTO
 from sales.application.exceptions import IdempotencyKeyMismatchError, OrderNotFoundError
 from sales.application.ports import OrderRepository
 from sales.application.uow import UnitOfWork
@@ -143,3 +144,23 @@ class GetOrderUseCase:
             raise OrderNotFoundError(f"Order {order_id} not found")
 
         return order
+
+
+class ListOrdersUseCase:
+    """Lists a customer's own orders newest first as summaries without tickets."""
+
+    def __init__(self, order_repo: OrderRepository) -> None:
+        self.order_repo = order_repo
+
+    def execute(self, customer_id: str, limit: int = 20, offset: int = 0) -> OrderSummaryPageDTO:
+        items, total = self.order_repo.list_by_customer(
+            customer_id=customer_id,
+            limit=limit,
+            offset=offset,
+        )
+        return OrderSummaryPageDTO(
+            items=items,
+            limit=limit,
+            offset=offset,
+            total=total,
+        )

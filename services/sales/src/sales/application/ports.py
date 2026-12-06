@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from sales.application.dtos import OrderSummaryDTO
 from sales.domain.models import Order, Seat, SeatStatus
 
 
@@ -44,6 +45,12 @@ class OrderRepository(Protocol):
 
     def find_by_id(self, order_id: str) -> Order | None:
         """Finds an order by its unique ID."""
+        ...
+
+    def list_by_customer(
+        self, customer_id: str, limit: int = 20, offset: int = 0
+    ) -> tuple[list[OrderSummaryDTO], int]:
+        """Lists committed order summaries for a customer, newest first, with total count."""
         ...
 
 

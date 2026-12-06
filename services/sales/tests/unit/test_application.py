@@ -11,7 +11,6 @@ Verifies:
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -69,8 +68,8 @@ class FakeOrderRepository:
     ) -> tuple[list[Any], int]:
         from sales.application.dtos import OrderSummaryDTO
 
-        customer_orders = [o for o in self.orders.values() if o.customer_id == customer_id]
-        customer_orders.sort(key=lambda o: o.created_at, reverse=True)
+        # Preserve reverse insertion order (newest saved first)
+        customer_orders = [o for o in reversed(list(self.orders.values())) if o.customer_id == customer_id]
         total = len(customer_orders)
         page = customer_orders[offset : offset + limit]
         items = [
@@ -346,31 +345,26 @@ def test_list_orders_client_with_orders() -> None:
     from sales.application.orders import ListOrdersUseCase
 
     order_repo = FakeOrderRepository()
-    t_old = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
-    t_new = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
-    o1 = Order(
+    o1 = Order.create(
         order_id="ord-1",
         customer_id="usr-10",
         event_id="evt-1",
         tickets=[Ticket("t1", "ord-1", "evt-1", "A-1", "CODE-1")],
         total_amount=Money(50000),
-        created_at=t_old,
     )
-    o2 = Order(
+    o2 = Order.create(
         order_id="ord-2",
         customer_id="usr-10",
         event_id="evt-2",
         tickets=[Ticket("t2", "ord-2", "evt-2", "B-1", "CODE-2")],
         total_amount=Money(75000),
-        created_at=t_new,
     )
-    o_other = Order(
+    o_other = Order.create(
         order_id="ord-other",
         customer_id="usr-20",
         event_id="evt-3",
         tickets=[Ticket("t3", "ord-other", "evt-3", "C-1", "CODE-3")],
         total_amount=Money(30000),
-        created_at=t_new,
     )
     order_repo.save(o1)
     order_repo.save(o2)
@@ -408,16 +402,14 @@ def test_list_orders_second_page() -> None:
     from sales.application.orders import ListOrdersUseCase
 
     order_repo = FakeOrderRepository()
-    base_time = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
     for idx in range(25):
         order_repo.save(
-            Order(
+            Order.create(
                 order_id=f"ord-{idx:02d}",
                 customer_id="usr-10",
                 event_id=f"evt-{idx:02d}",
                 tickets=[Ticket(f"t-{idx}", f"ord-{idx:02d}", f"evt-{idx:02d}", "A-1", f"C-{idx}")],
                 total_amount=Money(10000),
-                created_at=base_time + timedelta(minutes=idx),
             )
         )
 

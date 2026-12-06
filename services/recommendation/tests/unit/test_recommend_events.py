@@ -1,0 +1,334 @@
+"""Unit tests for RecommendEvents use case (tasks 4.1 to 4.9, TDD).
+
+Uses the in-memory EventIndexStore, KeywordEmbeddingModel, FakeOrderHistory, and FakeChatModel.
+"""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from recommendation.application.ports import Caller, IndexEntry
+from recommendation.domain.models import Basis, EventId
+from recommendation.infrastructure.fakes.chat import FakeChatModel
+from recommendation.infrastructure.fakes.embedding import KeywordEmbeddingModel
+from recommendation.infrastructure.fakes.index_store import InMemoryEventIndexStore
+from recommendation.infrastructure.fakes.order_history import FakeOrderHistory
+from tests.builders import STARTS_AT, catalog_event, numbered_events
+
+pytestmark = pytest.mark.anyio
+
+
+def _caller(sub: str = "usr-1") -> Caller:
+    return Caller(sub=sub, authorization="Bearer tok", correlation_id="corr-1")
+
+
+async def _publish_events(
+    store: InMemoryEventIndexStore,
+    embedding_model: KeywordEmbeddingModel,
+    events: list[tuple[bool, object]],
+) -> None:
+    """Publishes (listed, CatalogEvent) pairs into the in-memory index."""
+    from recommendation.domain.models import CatalogEvent
+
+    catalog_events = [e for _, e in events if isinstance(e, CatalogEvent)]
+    vectors = await embedding_model.embed_events(catalog_events)
+    entries = [
+        IndexEntry(event=e, vector=v, listed=listed)
+        for (listed, _), e, v in zip(events, catalog_events, vectors, strict=True)
+    ]
+    await store.publish(entries)
+
+
+async def test_more_than_five_candidates_returns_at_most_five() -> None:
+    """Req: A CLIENT gets a short list of recommended events - Scenario: More than 5 candidates."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    events = [(True, e) for e in numbered_events(8)]
+    await _publish_events(store, emb, events)
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller())
+
+    assert len(result.items) == 5
+    assert result.basis is Basis.UPCOMING
+
+
+async def test_fewer_than_five_candidates_returns_all_available() -> None:
+    """Req: A CLIENT gets a short list of recommended events - Scenario: Fewer than 5 candidates."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    events = [(True, e) for e in numbered_events(3)]
+    await _publish_events(store, emb, events)
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller())
+
+    assert len(result.items) == 3
+    assert result.basis is Basis.UPCOMING
+
+
+async def test_history_only_averages_last_ten_bought_events() -> None:
+    """Req: Recommendations are similar to the purchase history and the preference text.
+    Scenario: History only (averages up to the last 10 bought events found in index).
+    """
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+
+    # 11 bought events: oldest is theater (should be ignored because limit is 10 newest),
+    # 10 newest are rock concerts -> average vector should strongly favor rock concert candidate.
+    oldest_bought = catalog_event("b-old", title="Obra clásica", event_type="THEATER", description="Drama")
+    recent_bought = [
+        catalog_event(f"b-{i}", title=f"Rock {i}", event_type="CONCERT", description="Banda de rock")
+        for i in range(10)
+    ]
+    cand_concert = catalog_event("cand-rock", title="Festival de rock", event_type="CONCERT", description="Rock")
+    cand_theater = catalog_event("cand-theater", title="Obra teatral", event_type="THEATER", description="Teatro")
+
+    await _publish_events(
+        store,
+        emb,
+        [(False, oldest_bought)]
+        + [(False, b) for b in recent_bought]
+        + [(True, cand_theater), (True, cand_concert)],
+    )
+
+    # Newest first in OrderHistory
+    bought_ids = [EventId(f"b-{i}") for i in range(10)] + [EventId("b-old")]
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({"usr-1": bought_ids}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller())
+
+    assert result.basis is Basis.HISTORY
+    assert [item.event.event_id for item in result.items] == [
+        EventId("cand-rock"),
+        EventId("cand-theater"),
+    ]
+
+
+async def test_preference_text_only() -> None:
+    """Req: Recommendations are similar to the purchase history and the preference text.
+    Scenario: Preference text only.
+    """
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    cand_rock = catalog_event("evt-rock", title="Noche de rock", event_type="CONCERT", description="Rock")
+    cand_comedy = catalog_event("evt-comedy", title="Stand-up", event_type="THEATER", description="Comedia humor")
+    await _publish_events(store, emb, [(True, cand_rock), (True, cand_comedy)])
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller(), preference_text="quiero comedia y humor")
+
+    assert result.basis is Basis.PREFERENCES
+    assert result.items[0].event.event_id == EventId("evt-comedy")
+
+
+async def test_history_and_preference_text_alternates_results_without_duplicates() -> None:
+    """Req: Recommendations are similar to the purchase history and the preference text.
+    Scenario: History and preference text (alternates history and text searches, SR-10).
+    """
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+
+    bought_rock = catalog_event("b-rock", title="Rock vivo", event_type="CONCERT", description="Rock")
+    c_rock_1 = catalog_event(
+        "c-rock-1", title="Rock 1", event_type="CONCERT", description="Rock", starts_at=STARTS_AT
+    )
+    c_rock_2 = catalog_event(
+        "c-rock-2",
+        title="Rock 2",
+        event_type="CONCERT",
+        description="Rock",
+        starts_at=STARTS_AT + timedelta(days=1),
+    )
+    c_tech_1 = catalog_event(
+        "c-tech-1", title="Conf Software", event_type="CONFERENCE", description="Software datos", starts_at=STARTS_AT
+    )
+    c_tech_2 = catalog_event(
+        "c-tech-2",
+        title="Conf Tech",
+        event_type="CONFERENCE",
+        description="Tecnologia",
+        starts_at=STARTS_AT + timedelta(days=1),
+    )
+    await _publish_events(
+        store,
+        emb,
+        [
+            (False, bought_rock),
+            (True, c_rock_1),
+            (True, c_rock_2),
+            (True, c_tech_1),
+            (True, c_tech_2),
+        ],
+    )
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({"usr-1": [EventId("b-rock")]}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller(), preference_text="conferencia software")
+
+    assert result.basis is Basis.HISTORY_AND_PREFERENCES
+    ids = [item.event.event_id for item in result.items]
+    # History first (c-rock-1), then preference (c-tech-1), then history (c-rock-2), then preference (c-tech-2)
+    assert ids == [
+        EventId("c-rock-1"),
+        EventId("c-tech-1"),
+        EventId("c-rock-2"),
+        EventId("c-tech-2"),
+    ]
+
+
+async def test_no_orders_and_no_preference_text_uses_upcoming() -> None:
+    """Req: Without history or preference text, the next events are recommended.
+    Scenario: No orders and no preference text.
+    """
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    later = catalog_event("evt-later", starts_at=STARTS_AT + timedelta(days=5))
+    sooner = catalog_event("evt-sooner", starts_at=STARTS_AT + timedelta(days=1))
+    await _publish_events(store, emb, [(True, later), (True, sooner)])
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller())
+
+    assert result.basis is Basis.UPCOMING
+    assert [i.event.event_id for i in result.items] == [EventId("evt-sooner"), EventId("evt-later")]
+
+
+async def test_bought_events_missing_from_index_falls_back_to_upcoming() -> None:
+    """Req: Without history or preference text, the next events are recommended.
+    Scenario: Bought events missing from the index.
+    """
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    ev = catalog_event("evt-1")
+    await _publish_events(store, emb, [(True, ev)])
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({"usr-1": [EventId("evt-not-in-index")]}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller())
+
+    assert result.basis is Basis.UPCOMING
+    assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
+
+
+async def test_blank_preference_text_treated_as_none() -> None:
+    """Req: The preference text has at most 200 characters - Scenario: Blank text."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    await _publish_events(store, emb, [(True, catalog_event("evt-1"))])
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller(), preference_text="   \t\n  ")
+
+    assert result.basis is Basis.UPCOMING
+    assert len(result.items) == 1
+
+
+async def test_past_event_in_history_still_guides_recommendations() -> None:
+    """Req: Events no longer listed remain only as history - Scenario: Past event in the history."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    past_comedy = catalog_event(
+        "evt-past-comedy",
+        title="Stand-up pasado",
+        event_type="THEATER",
+        description="Comedia humor",
+        starts_at=STARTS_AT - timedelta(days=10),
+    )
+    cand_comedy = catalog_event(
+        "evt-future-comedy",
+        title="Noche de comedia",
+        event_type="THEATER",
+        description="Comedia humor",
+        starts_at=STARTS_AT + timedelta(days=5),
+    )
+    cand_sports = catalog_event(
+        "evt-future-sports",
+        title="Partido",
+        event_type="SPORTS",
+        description="Futbol",
+        starts_at=STARTS_AT + timedelta(days=1),
+    )
+    await _publish_events(
+        store,
+        emb,
+        [(False, past_comedy), (True, cand_sports), (True, cand_comedy)],
+    )
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({"usr-1": [EventId("evt-past-comedy")]}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT,
+    )
+    result = await use_case.execute(_caller())
+
+    assert result.basis is Basis.HISTORY
+    assert [i.event.event_id for i in result.items] == [
+        EventId("evt-future-comedy"),
+        EventId("evt-future-sports"),
+    ]

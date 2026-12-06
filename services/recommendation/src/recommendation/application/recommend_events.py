@@ -42,7 +42,9 @@ def _average_vector(vectors: Sequence[Vector]) -> Vector:
     return tuple(sum(v[i] for v in vectors) / count for i in range(dims))
 
 
-def _alternate(first: Sequence[CatalogEvent], second: Sequence[CatalogEvent], limit: int) -> list[CatalogEvent]:
+def _alternate(
+    first: Sequence[CatalogEvent], second: Sequence[CatalogEvent], limit: int
+) -> list[CatalogEvent]:
     """Alternates items from two ranked lists without duplicating events, up to `limit`."""
     result: list[CatalogEvent] = []
     seen: set[EventId] = set()
@@ -134,12 +136,10 @@ class RecommendEvents:
                     pref_vector = None
 
         has_history = len(history_entries) > 0
-        has_pref = pref_vector is not None
 
-        if has_history and has_pref:
+        if has_history and pref_vector is not None:
             basis = Basis.HISTORY_AND_PREFERENCES
             history_vec = _average_vector([entry.vector for entry in history_entries])
-            assert pref_vector is not None
             hist_events = await snapshot.most_similar(history_vec, criteria)
             pref_events = await snapshot.most_similar(pref_vector, criteria)
             events = _alternate(hist_events, pref_events, RecommendationList.MAX_ITEMS)
@@ -147,9 +147,8 @@ class RecommendEvents:
             basis = Basis.HISTORY
             history_vec = _average_vector([entry.vector for entry in history_entries])
             events = await snapshot.most_similar(history_vec, criteria)
-        elif has_pref:
+        elif pref_vector is not None:
             basis = Basis.PREFERENCES
-            assert pref_vector is not None
             events = await snapshot.most_similar(pref_vector, criteria)
         else:
             basis = Basis.UPCOMING
@@ -181,12 +180,7 @@ class RecommendEvents:
             basis=basis,
             items=tuple(Recommendation(event=ev, explanation=explanations.get(ev.event_id)) for ev in events),
         )
-        if (
-            self._cache is not None
-            and not order_history_failed
-            and not embedding_failed
-            and not chat_failed
-        ):
+        if self._cache is not None and not order_history_failed and not embedding_failed and not chat_failed:
             self._cache.put_result(result_key, result)
 
         return result

@@ -4,13 +4,9 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Generic, TypeVar
 
 from recommendation.application.ports import ResultKey
 from recommendation.domain.models import PreferenceText, RecommendationList, Vector
-
-_K = TypeVar("_K")
-_V = TypeVar("_V")
 
 DEFAULT_RESULT_TTL = timedelta(minutes=30)
 DEFAULT_EMBEDDING_TTL = timedelta(hours=24)
@@ -27,21 +23,21 @@ def _normalize_text(text: PreferenceText | None) -> str | None:
 
 
 @dataclass(frozen=True)
-class _CacheEntry(Generic[_V]):
-    value: _V
+class _CacheEntry[V]:
+    value: V
     expires_at: datetime
 
 
-class _TTLLRUCache(Generic[_K, _V]):
+class _TTLLRUCache[K, V]:
     """Bounded in-memory LRU cache with per-entry expiration."""
 
     def __init__(self, max_size: int, ttl: timedelta, clock: Callable[[], datetime]) -> None:
         self._max_size = max_size
         self._ttl = ttl
         self._clock = clock
-        self._entries: OrderedDict[_K, _CacheEntry[_V]] = OrderedDict()
+        self._entries: OrderedDict[K, _CacheEntry[V]] = OrderedDict()
 
-    def get(self, key: _K) -> _V | None:
+    def get(self, key: K) -> V | None:
         entry = self._entries.get(key)
         if entry is None:
             return None
@@ -51,7 +47,7 @@ class _TTLLRUCache(Generic[_K, _V]):
         self._entries.move_to_end(key)
         return entry.value
 
-    def put(self, key: _K, value: _V) -> None:
+    def put(self, key: K, value: V) -> None:
         expires_at = self._clock() + self._ttl
         if key in self._entries:
             self._entries.move_to_end(key)
@@ -86,14 +82,10 @@ class InMemoryRecommendationCache:
         self._results.put(self._result_key(key), result)
 
     def get_embedding(self, model_id: str, text: PreferenceText) -> Vector | None:
-        normalized = _normalize_text(text)
-        assert normalized is not None
-        return self._embeddings.get((model_id, normalized))
+        return self._embeddings.get((model_id, text.value.casefold()))
 
     def put_embedding(self, model_id: str, text: PreferenceText, vector: Vector) -> None:
-        normalized = _normalize_text(text)
-        assert normalized is not None
-        self._embeddings.put((model_id, normalized), vector)
+        self._embeddings.put((model_id, text.value.casefold()), vector)
 
     @staticmethod
     def _result_key(key: ResultKey) -> tuple[str, frozenset[str], str | None, int]:

@@ -3,13 +3,14 @@
 Uses the in-memory EventIndexStore, KeywordEmbeddingModel, FakeOrderHistory, and FakeChatModel.
 """
 
-from datetime import UTC, datetime, timedelta
 import time
+from collections.abc import Sequence
+from datetime import timedelta
 
 import pytest
 
 from recommendation.application.ports import Caller, IndexEntry
-from recommendation.domain.models import Basis, EventId
+from recommendation.domain.models import Basis, CatalogEvent, EventId
 from recommendation.infrastructure.fakes.behavior import FakeBehavior
 from recommendation.infrastructure.fakes.chat import ChatMode, FakeChatModel
 from recommendation.infrastructure.fakes.embedding import KeywordEmbeddingModel
@@ -27,12 +28,10 @@ def _caller(sub: str = "usr-1") -> Caller:
 async def _publish_events(
     store: InMemoryEventIndexStore,
     embedding_model: KeywordEmbeddingModel,
-    events: list[tuple[bool, object]],
+    events: Sequence[tuple[bool, CatalogEvent]],
 ) -> None:
     """Publishes (listed, CatalogEvent) pairs into the in-memory index."""
-    from recommendation.domain.models import CatalogEvent
-
-    catalog_events = [e for _, e in events if isinstance(e, CatalogEvent)]
+    catalog_events = [e for _, e in events]
     vectors = await embedding_model.embed_events(catalog_events)
     entries = [
         IndexEntry(event=e, vector=v, listed=listed)
@@ -101,8 +100,12 @@ async def test_history_only_averages_last_ten_bought_events() -> None:
         catalog_event(f"b-{i}", title=f"Rock {i}", event_type="CONCERT", description="Banda de rock")
         for i in range(10)
     ]
-    cand_concert = catalog_event("cand-rock", title="Festival de rock", event_type="CONCERT", description="Rock")
-    cand_theater = catalog_event("cand-theater", title="Obra teatral", event_type="THEATER", description="Teatro")
+    cand_concert = catalog_event(
+        "cand-rock", title="Festival de rock", event_type="CONCERT", description="Rock"
+    )
+    cand_theater = catalog_event(
+        "cand-theater", title="Obra teatral", event_type="THEATER", description="Teatro"
+    )
 
     await _publish_events(
         store,
@@ -139,7 +142,9 @@ async def test_preference_text_only() -> None:
     store = InMemoryEventIndexStore()
     emb = KeywordEmbeddingModel()
     cand_rock = catalog_event("evt-rock", title="Noche de rock", event_type="CONCERT", description="Rock")
-    cand_comedy = catalog_event("evt-comedy", title="Stand-up", event_type="THEATER", description="Comedia humor")
+    cand_comedy = catalog_event(
+        "evt-comedy", title="Stand-up", event_type="THEATER", description="Comedia humor"
+    )
     await _publish_events(store, emb, [(True, cand_rock), (True, cand_comedy)])
 
     use_case = RecommendEvents(
@@ -212,7 +217,7 @@ async def test_history_and_preference_text_alternates_results_without_duplicates
 
     assert result.basis is Basis.HISTORY_AND_PREFERENCES
     ids = [item.event.event_id for item in result.items]
-    # History first (c-rock-1), then preference (c-tech-1), then history (c-rock-2), then preference (c-tech-2)
+    # History first (c-rock-1), then preference (c-tech-1), then history (c-rock-2), then preference
     assert ids == [
         EventId("c-rock-1"),
         EventId("c-tech-1"),
@@ -479,7 +484,9 @@ async def test_models_receive_no_personal_data_and_chat_gets_up_to_three_bought_
     await _publish_events(store, emb, [(False, b) for b in bought] + [(True, cand)])
 
     chat = FakeChatModel()
-    caller = Caller(sub="secret-user-sub-999", authorization="Bearer secret-jwt-token", correlation_id="corr-1")
+    caller = Caller(
+        sub="secret-user-sub-999", authorization="Bearer secret-jwt-token", correlation_id="corr-1"
+    )
     use_case = RecommendEvents(
         index_store=store,
         order_history=FakeOrderHistory({"secret-user-sub-999": [EventId(f"b-{i}") for i in range(4)]}),

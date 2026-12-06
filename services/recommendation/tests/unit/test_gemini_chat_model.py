@@ -13,7 +13,9 @@ pytestmark = pytest.mark.anyio
 
 
 async def test_gemini_chat_model_sends_key_in_header_and_no_personal_data() -> None:
-    """Req: Models receive no personal data - Scenario: Request content sent to the models (chat side, SR-08)."""
+    """Req: Models receive no personal data.
+    Scenario: Request content sent to the models (chat side, SR-08).
+    """
     from recommendation.infrastructure.gemini_chat import MODEL_NAME, GeminiChatModel
 
     captured: list[httpx.Request] = []
@@ -75,7 +77,9 @@ async def test_gemini_chat_model_sends_key_in_header_and_no_personal_data() -> N
         lambda req: httpx.Response(429, json={"error": "rate limit"}),
         lambda req: httpx.Response(200, text="not-json"),
         lambda req: httpx.Response(200, json={"candidates": []}),
-        lambda req: httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "not-json"}]}}]}),
+        lambda req: httpx.Response(
+            200, json={"candidates": [{"content": {"parts": [{"text": "not-json"}]}}]}
+        ),
         lambda req: httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "[1, 2]"}]}}]}),
         lambda req: (_ for _ in ()).throw(httpx.ReadTimeout("timed out", request=req)),
         lambda req: (_ for _ in ()).throw(httpx.ConnectError("network error", request=req)),

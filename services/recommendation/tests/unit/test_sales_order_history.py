@@ -25,8 +25,20 @@ async def test_sales_order_history_paginates_and_forwards_auth_and_correlation_i
                 200,
                 json={
                     "items": [
-                        {"order_id": "o3", "event_id": "evt-3", "status": "CONFIRMED", "total_amount_centavos": 100, "currency": "ARS"},
-                        {"order_id": "o2", "event_id": "evt-2", "status": "CONFIRMED", "total_amount_centavos": 100, "currency": "ARS"},
+                        {
+                            "order_id": "o3",
+                            "event_id": "evt-3",
+                            "status": "CONFIRMED",
+                            "total_amount_centavos": 100,
+                            "currency": "ARS",
+                        },
+                        {
+                            "order_id": "o2",
+                            "event_id": "evt-2",
+                            "status": "CONFIRMED",
+                            "total_amount_centavos": 100,
+                            "currency": "ARS",
+                        },
                     ],
                     "limit": 100,
                     "offset": 0,
@@ -37,7 +49,13 @@ async def test_sales_order_history_paginates_and_forwards_auth_and_correlation_i
             200,
             json={
                 "items": [
-                    {"order_id": "o1", "event_id": "evt-1", "status": "CONFIRMED", "total_amount_centavos": 100, "currency": "ARS"},
+                    {
+                        "order_id": "o1",
+                        "event_id": "evt-1",
+                        "status": "CONFIRMED",
+                        "total_amount_centavos": 100,
+                        "currency": "ARS",
+                    },
                 ],
                 "limit": 100,
                 "offset": 2,

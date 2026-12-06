@@ -1,6 +1,6 @@
 """Unit tests for InMemoryRecommendationCache and cache integration in RecommendEvents (task 4.9, TDD)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -31,9 +31,7 @@ def _caller(sub: str = "usr-1") -> Caller:
     return Caller(sub=sub, authorization="Bearer tok", correlation_id="corr-1")
 
 
-async def _publish(
-    store: InMemoryEventIndexStore, emb: KeywordEmbeddingModel, events: list[object]
-) -> None:
+async def _publish(store: InMemoryEventIndexStore, emb: KeywordEmbeddingModel, events: list[object]) -> None:
     from recommendation.domain.models import CatalogEvent
 
     evs = [e for e in events if isinstance(e, CatalogEvent)]
@@ -42,7 +40,9 @@ async def _publish(
 
 
 def test_cache_lru_eviction_and_ttls() -> None:
-    """Design (Cache, SR-12): 1000 result entries (30m TTL) and 500 embedding entries (24h TTL), LRU eviction."""
+    """Design (Cache, SR-12):
+    1000 result entries (30m TTL) and 500 embedding entries (24h TTL), LRU eviction.
+    """
     from recommendation.infrastructure.cache import InMemoryRecommendationCache
 
     clock = FakeClock()
@@ -206,7 +206,7 @@ async def test_degraded_sales_or_embedding_results_are_never_cached() -> None:
     assert [i.event.event_id for i in res1.items] == [EventId("evt-1"), EventId("evt-2")]
 
     # Sales recovers (still empty list? No, u1 has evt-1!). If res1 were cached under bought=[], wait:
-    # Even if u1 had empty orders when sales failed, when sales recovers with same bought=[] it must recompute.
+    # Even if u1 had empty orders when sales failed, when sales recovers it must recompute.
     orders.orders["u1"] = []
     orders.mode = FakeBehavior.ANSWER
     chat_before = len(uc._chat_model.requests)  # type: ignore[union-attr]

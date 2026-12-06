@@ -225,7 +225,7 @@
   marked, skipped by `most_similar` and `next_upcoming` and returned by `find` (Req Events no longer listed remain only
   as history - Scenario: Event no longer listed). Verify: the tests fail.
 - [x] 3.5 [early] Implement the failure handling of 3.4 in `RefreshIndex`. Verify: the tests of 3.4 pass.
-- [ ] 3.6 [early] [unit] Write the catalog reader tests with a simulated `httpx` transport (red): it reads
+- [x] 3.6 [early] [unit] Write the catalog reader tests with a simulated `httpx` transport (red): it reads
   `GET http://catalog:8000/events` with `limit=100` page by page until `total`, and 150 events over two pages give 150
   events (Req The index is built at startup - Scenario: Catalog with several pages); a `total` that changes between
   pages, a number of distinct events other than `total`, an error status, a connection error or a timeout raise
@@ -233,7 +233,7 @@
   events are indexed - Scenario: Draft) and no `X-Correlation-ID` (Req Calls to other services carry the correlation
   id - Scenario: Index refresh, at adapter level); it follows no redirect and ignores proxy variables (design, STRIDE).
   Verify: the tests fail.
-- [ ] 3.7 [early] Implement the catalog reader in `infrastructure/`. Verify: the tests of 3.6 pass.
+- [x] 3.7 [early] Implement the catalog reader in `infrastructure/`. Verify: the tests of 3.6 pass.
 - [ ] 3.8 [early] [unit] Write the Gemini embedding adapter tests with a simulated transport (red): model
   `gemini-embedding-2` with 768 dimensions, at most 20 events per request, the key only in a header and never in the
   URL, a body with only event texts or the preference text (Req Models receive no personal data - Scenario: Request

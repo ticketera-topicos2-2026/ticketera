@@ -68,7 +68,7 @@
   `depends_on`; add `GEMINI_API_KEY=` empty to `.env.example` (design, Platform Changes). Verify:
   `docker compose run --rm recommendation bin/lint` and `mypy` pass on the empty packages, and `docker compose config`
   passes without `GEMINI_API_KEY`.
-- [ ] 1.2 [unit] Write the domain tests (red): `PreferenceText` accepts 1 to 200 characters after trimming, and a text
+- [x] 1.2 [unit] Write the domain tests (red): `PreferenceText` accepts 1 to 200 characters after trimming, and a text
   made only of spaces is no preference text; `RecommendationList` holds a `basis` (`HISTORY`, `PREFERENCES`,
   `HISTORY_AND_PREFERENCES`, `UPCOMING`) and at most 5 recommendations, each event once; a `Recommendation` has an
   event and an optional explanation; `CatalogEvent` builds its embedding text with its type (design, Domain Model).

@@ -1,0 +1,58 @@
+meta {
+  name: Initialize inventory
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{salesUrl}}/events/{{eventId}}/inventory
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "seats": [
+      {
+        "seat_id": "PLATEA-1",
+        "category": "PLATEA",
+        "price_centavos": 2500000
+      },
+      {
+        "seat_id": "PLATEA-2",
+        "category": "PLATEA",
+        "price_centavos": 2500000
+      },
+      {
+        "seat_id": "PLATEA-3",
+        "category": "PLATEA",
+        "price_centavos": 2500000
+      },
+      {
+        "seat_id": "PLATEA-4",
+        "category": "PLATEA",
+        "price_centavos": 2500000
+      }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.status !== 201 && res.status !== 409) {
+    bru.runner.stopExecution();
+  }
+}
+
+tests {
+  test("initializes the inventory, or finds it initialized by a previous run", function () {
+    expect([201, 409]).to.include(res.status);
+  });
+}
+
+docs {
+  Seed data (SR-16). The seats are those of the catalog zone PLATEA. A second run gets 409: the inventory exists.
+}

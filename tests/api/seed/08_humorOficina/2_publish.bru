@@ -1,0 +1,30 @@
+meta {
+  name: Publish
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{catalogUrl}}/manage/events/{{eventId}}/publish
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ownerToken}}
+}
+
+script:post-response {
+  if (res.status !== 200) {
+    bru.runner.stopExecution();
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq "PUBLISHED"
+}
+
+docs {
+  Seed data (SR-16). Publishing a published event returns it unchanged.
+}

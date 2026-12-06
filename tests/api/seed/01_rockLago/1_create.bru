@@ -1,0 +1,71 @@
+meta {
+  name: Create Noche de Rock en el Lago
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{catalogUrl}}/manage/events
+  body: json
+  auth: bearer
+}
+
+headers {
+  Idempotency-Key: 5eed0000-0000-4000-8000-000000000001
+}
+
+auth:bearer {
+  token: {{ownerToken}}
+}
+
+body:json {
+  {
+    "title": "Noche de Rock en el Lago",
+    "description": "Concierto de rock con bandas locales a orillas del lago.",
+    "type": "CONCERT",
+    "organizer_name": "Producciones del Litoral",
+    "participants": [
+      {
+        "name": "Los Eléctricos del Sur"
+      },
+      {
+        "name": "La Banda del Puerto"
+      }
+    ],
+    "starts_at": "2027-03-12T23:00:00Z",
+    "venue": {
+      "name": "Anfiteatro del Lago",
+      "city": "Rosario"
+    },
+    "zones": [
+      {
+        "code": "PLATEA",
+        "name": "Platea",
+        "modality": "NUMBERED",
+        "seat_count": 4
+      }
+    ]
+  }
+}
+
+script:post-response {
+  // The next requests of the seed need this id: without it, stop the run instead of sending them.
+  if (res.status === 201) {
+    bru.setVar("eventId", res.body.id);
+    bru.setVar("rockLagoId", res.body.id);
+  } else {
+    bru.runner.stopExecution();
+  }
+}
+
+tests {
+  test("creates the event, or returns the one created on a previous run", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.title).to.equal("Noche de Rock en el Lago");
+    expect(["DRAFT", "PUBLISHED"]).to.include(res.body.status);
+  });
+}
+
+docs {
+  Seed data (SR-16). A fixed idempotency key: a second run returns the same event, published by then.
+}

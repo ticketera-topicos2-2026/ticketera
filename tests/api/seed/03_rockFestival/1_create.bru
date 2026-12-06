@@ -1,0 +1,71 @@
+meta {
+  name: Create Festival de Rock del Litoral
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{catalogUrl}}/manage/events
+  body: json
+  auth: bearer
+}
+
+headers {
+  Idempotency-Key: 5eed0000-0000-4000-8000-000000000003
+}
+
+auth:bearer {
+  token: {{ownerToken}}
+}
+
+body:json {
+  {
+    "title": "Festival de Rock del Litoral",
+    "description": "Dos escenarios y diez bandas de rock durante toda la tarde.",
+    "type": "FESTIVAL",
+    "organizer_name": "Producciones del Litoral",
+    "participants": [
+      {
+        "name": "Los Eléctricos del Sur"
+      },
+      {
+        "name": "Marea Alta"
+      }
+    ],
+    "starts_at": "2027-05-15T18:00:00Z",
+    "venue": {
+      "name": "Parque de la Costa",
+      "city": "Santa Fe"
+    },
+    "zones": [
+      {
+        "code": "PLATEA",
+        "name": "Platea",
+        "modality": "NUMBERED",
+        "seat_count": 4
+      }
+    ]
+  }
+}
+
+script:post-response {
+  // The next requests of the seed need this id: without it, stop the run instead of sending them.
+  if (res.status === 201) {
+    bru.setVar("eventId", res.body.id);
+    bru.setVar("rockFestivalId", res.body.id);
+  } else {
+    bru.runner.stopExecution();
+  }
+}
+
+tests {
+  test("creates the event, or returns the one created on a previous run", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.title).to.equal("Festival de Rock del Litoral");
+    expect(["DRAFT", "PUBLISHED"]).to.include(res.body.status);
+  });
+}
+
+docs {
+  Seed data (SR-16). A fixed idempotency key: a second run returns the same event, published by then.
+}

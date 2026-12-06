@@ -73,7 +73,7 @@
   `HISTORY_AND_PREFERENCES`, `UPCOMING`) and at most 5 recommendations, each event once; a `Recommendation` has an
   event and an optional explanation; `CatalogEvent` builds its embedding text with its type (design, Domain Model).
   Verify: the tests fail with `pytest tests/unit/test_domain.py`.
-- [ ] 1.3 Implement the value objects of 1.2 in `domain/`, with no framework import. Verify: the tests of 1.2 pass;
+- [x] 1.3 Implement the value objects of 1.2 in `domain/`, with no framework import. Verify: the tests of 1.2 pass;
   `bin/lint` (with `lint-imports`) and `mypy` pass.
 - [ ] 1.4 [unit] Write the tests of the ports' types and of the fakes (red): `Caller`'s `repr` never contains the
   `Authorization` header (Req Services never expose or accept tokens outside the Authorization header - Scenario:

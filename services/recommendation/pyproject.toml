@@ -40,6 +40,11 @@ select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "S", "BLE", "RUF"]
 [tool.ruff.lint.per-file-ignores]
 # assert is how pytest checks; test URLs carry throwaway credentials.
 "tests/**" = ["S101", "S105", "S106"]
+# The design names exceptions after the condition, without the Error suffix: InvalidPreferenceText in the domain,
+# CatalogUnavailable, ModelUnavailable, IndexUnavailable and OrderHistoryUnavailable in the ports (design, Ports and
+# Parallel Work). Only these two files define them; every other exception of the service ends in Error.
+"src/recommendation/domain/exceptions.py" = ["N818"]
+"src/recommendation/application/ports.py" = ["N818"]
 
 [tool.mypy]
 python_version = "3.13"

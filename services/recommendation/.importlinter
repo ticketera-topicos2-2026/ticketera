@@ -1,5 +1,7 @@
 [importlinter]
 root_package = recommendation
+# Needed by the forbidden contract below, whose forbidden modules are third-party packages.
+include_external_packages = True
 
 [importlinter:contract:hexagonal-layers]
 name = Recommendation hexagonal layers contract (D-33)
@@ -9,3 +11,15 @@ layers =
     recommendation.infrastructure
     recommendation.application
     recommendation.domain
+
+[importlinter:contract:pure-domain]
+name = Recommendation domain imports no framework (D-33)
+type = forbidden
+source_modules =
+    recommendation.domain
+forbidden_modules =
+    fastapi
+    starlette
+    pydantic
+    chromadb
+    httpx

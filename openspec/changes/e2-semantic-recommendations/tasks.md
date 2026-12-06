@@ -234,12 +234,12 @@
   id - Scenario: Index refresh, at adapter level); it follows no redirect and ignores proxy variables (design, STRIDE).
   Verify: the tests fail.
 - [x] 3.7 [early] Implement the catalog reader in `infrastructure/`. Verify: the tests of 3.6 pass.
-- [ ] 3.8 [early] [unit] Write the Gemini embedding adapter tests with a simulated transport (red): model
+- [x] 3.8 [early] [unit] Write the Gemini embedding adapter tests with a simulated transport (red): model
   `gemini-embedding-2` with 768 dimensions, at most 20 events per request, the key only in a header and never in the
   URL, a body with only event texts or the preference text (Req Models receive no personal data - Scenario: Request
   content sent to the models, embedding side), and an error status, a timeout or a malformed body raise
   `ModelUnavailable`; its `model_id` names the model and the dimensions (SR-08). Verify: the tests fail.
-- [ ] 3.9 [early] Implement the Gemini embedding adapter in `infrastructure/`, with the model name as a constant.
+- [x] 3.9 [early] Implement the Gemini embedding adapter in `infrastructure/`, with the model name as a constant.
   Verify: the tests of 3.8 pass.
 - [ ] 3.10 [integration] Add a Chroma factory, on a temporary folder, to the suite of 1.6 (red), with Chroma-only tests:
   each version is a new collection, marked ready only when it is complete; versions older than the previous one are

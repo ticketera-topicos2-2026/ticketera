@@ -75,7 +75,7 @@
   Verify: the tests fail with `pytest tests/unit/test_domain.py`.
 - [x] 1.3 Implement the value objects of 1.2 in `domain/`, with no framework import. Verify: the tests of 1.2 pass;
   `bin/lint` (with `lint-imports`) and `mypy` pass.
-- [ ] 1.4 [unit] Write the tests of the ports' types and of the fakes (red): `Caller`'s `repr` never contains the
+- [x] 1.4 [unit] Write the tests of the ports' types and of the fakes (red): `Caller`'s `repr` never contains the
   `Authorization` header (Req Services never expose or accept tokens outside the Authorization header - Scenario:
   Request with a token is logged, at type level); `KeywordEmbeddingModel` gives one dimension per concept of the
   design's table, with Spanish and English keywords, ignores case and accents, counts whole words, normalizes the

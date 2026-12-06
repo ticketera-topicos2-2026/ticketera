@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from sales.application.dtos import OrderSummaryDTO
 from sales.application.ports import (
     StoredIdempotencyRecord,
 )
@@ -170,6 +171,39 @@ class PostgresOrderRepository:
             total_amount=Money(amount_centavos=order_row.total_amount_centavos, currency=order_row.currency),
             status=OrderStatus(order_row.status),
         )
+
+    def list_by_customer(
+        self, customer_id: str, limit: int = 20, offset: int = 0
+    ) -> tuple[list[OrderSummaryDTO], int]:
+        total = self.session.execute(
+            text("SELECT COUNT(*) FROM orders WHERE customer_id = :customer_id"),
+            {"customer_id": customer_id},
+        ).scalar_one()
+
+        rows = self.session.execute(
+            text(
+                """
+                SELECT order_id, event_id, status, total_amount_centavos, currency
+                FROM orders
+                WHERE customer_id = :customer_id
+                ORDER BY created_at DESC, order_id DESC
+                LIMIT :limit OFFSET :offset
+                """
+            ),
+            {"customer_id": customer_id, "limit": limit, "offset": offset},
+        )
+
+        items = [
+            OrderSummaryDTO(
+                order_id=r.order_id,
+                event_id=r.event_id,
+                status=r.status,
+                total_amount_centavos=r.total_amount_centavos,
+                currency=r.currency,
+            )
+            for r in rows
+        ]
+        return items, int(total)
 
 
 class PostgresIdempotencyStore:

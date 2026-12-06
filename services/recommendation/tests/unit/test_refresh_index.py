@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from recommendation.application.ports import IndexEntry
+from recommendation.application.ports import CatalogUnavailable, IndexEntry, SearchCriteria
 from recommendation.domain.models import CatalogEvent, EventId
 from recommendation.infrastructure.fakes.catalog import FixedCatalogReader
 from recommendation.infrastructure.fakes.embedding import KeywordEmbeddingModel
@@ -195,3 +195,136 @@ async def test_only_new_and_changed_events_are_embedded() -> None:
     await refresh.execute()
 
     assert sorted(_embedded_texts(model)) == sorted([changed.embedding_text(), added.embedding_text()])
+
+
+# Failures (task 3.4): a refresh that cannot read the whole catalog changes nothing; a refresh whose embedding
+# fails keeps what it could embed and the previous entries of the rest.
+
+SEARCH = SearchCriteria(limit=10, now=STARTS_AT - timedelta(days=30))
+
+
+async def test_catalog_unavailable_keeps_the_index() -> None:
+    """Req A failed refresh keeps the previous index - Scenario: Catalog unavailable: when the reader fails,
+    the refresh raises CatalogUnavailable and the snapshot and its version stay the same."""
+    reader = FixedCatalogReader(numbered_events(3))
+    store = InMemoryEventIndexStore()
+    refresh = _refresh_index(reader, KeywordEmbeddingModel(), store)
+    await refresh.execute()
+    before = await store.current()
+
+    reader.fail_on_page = 1
+    with pytest.raises(CatalogUnavailable):
+        await refresh.execute()
+
+    after = await store.current()
+    assert after.version == before.version
+    assert await after.entries() == await before.entries()
+
+
+async def test_catalog_failing_halfway_marks_no_event_as_no_longer_listed() -> None:
+    """Req A failed refresh keeps the previous index - Scenario: Catalog fails halfway: when the reader
+    answers the first page and fails on the second, nothing changes and every event stays listed."""
+    reader = FixedCatalogReader(numbered_events(150))
+    store = InMemoryEventIndexStore()
+    refresh = _refresh_index(reader, KeywordEmbeddingModel(), store)
+    await refresh.execute()
+    version_before = (await store.current()).version
+
+    reader.fail_on_page = 2
+    with pytest.raises(CatalogUnavailable):
+        await refresh.execute()
+
+    entries = await _entries_by_id(store)
+    assert (await store.current()).version == version_before
+    assert len(entries) == 150
+    assert all(entry.listed for entry in entries.values())
+
+
+async def test_embedding_quota_exhausted_keeps_the_embedded_events() -> None:
+    """Req Events that cannot be embedded are retried - Scenario: Embedding model quota exhausted: when the
+    model fails after 60 of 100 new events, the 60 can be found, and the next refresh embeds only the other
+    40."""
+    events = numbered_events(100)
+    model = KeywordEmbeddingModel(fail_after_events=60)
+    store = InMemoryEventIndexStore()
+    refresh = _refresh_index(FixedCatalogReader(events), model, store)
+
+    await refresh.execute()
+
+    first_ids = [event.event_id for event in events[:60]]
+    assert [entry.event.event_id for entry in await (await store.current()).find(first_ids)] == first_ids
+    assert len(await _entries_by_id(store)) == 60
+
+    model.fail_after_events = None
+    model.requests.clear()
+    await refresh.execute()
+
+    assert len(_embedded_texts(model)) == 40
+    assert len(await _entries_by_id(store)) == 100
+
+
+async def test_changed_event_whose_batch_fails_keeps_its_previous_entry() -> None:
+    """Req Events that cannot be embedded are retried: when the batch of a changed event fails, the event
+    keeps its previous entry, and the next refresh embeds it with its new data."""
+    original = catalog_event("evt-1", title="Noche de rock")
+    reader = FixedCatalogReader([original])
+    model = KeywordEmbeddingModel()
+    store = InMemoryEventIndexStore()
+    refresh = _refresh_index(reader, model, store)
+    await refresh.execute()
+
+    changed = catalog_event("evt-1", title="Noche de jazz")
+    reader.events = [changed]
+    model.fail_after_events = 0
+    await refresh.execute()
+
+    assert (await _entries_by_id(store))[EventId("evt-1")].event == original
+
+    model.fail_after_events = None
+    await refresh.execute()
+
+    assert (await _entries_by_id(store))[EventId("evt-1")].event == changed
+
+
+async def test_event_no_longer_listed_remains_only_as_history() -> None:
+    """Req Events no longer listed remain only as history - Scenario: Event no longer listed: an indexed event
+    the catalog no longer lists keeps its entry, marked as no longer listed; most_similar and next_upcoming
+    skip it, and find still returns it."""
+    gone = catalog_event("evt-gone", title="Concierto de rock")
+    kept = catalog_event("evt-kept", title="Concierto de jazz")
+    reader = FixedCatalogReader([gone, kept])
+    store = InMemoryEventIndexStore()
+    refresh = _refresh_index(reader, KeywordEmbeddingModel(), store)
+    await refresh.execute()
+
+    reader.events = [kept]
+    await refresh.execute()
+
+    snapshot = await store.current()
+    entry = (await _entries_by_id(store))[EventId("evt-gone")]
+    assert not entry.listed
+    assert [event.event_id for event in await snapshot.most_similar(entry.vector, SEARCH)] == ["evt-kept"]
+    assert [event.event_id for event in await snapshot.next_upcoming(SEARCH)] == ["evt-kept"]
+    assert [found.event.event_id for found in await snapshot.find([EventId("evt-gone")])] == ["evt-gone"]
+
+
+async def test_event_listed_again_is_recommended_again() -> None:
+    """Req Events no longer listed remain only as history, the other way: an event the catalog lists again is
+    marked as listed again, with no new embedding request, and the version changes."""
+    event = catalog_event("evt-1")
+    reader = FixedCatalogReader([event])
+    model = KeywordEmbeddingModel()
+    store = InMemoryEventIndexStore()
+    refresh = _refresh_index(reader, model, store)
+    await refresh.execute()
+    reader.events = []
+    await refresh.execute()
+    version_while_unlisted = (await store.current()).version
+
+    reader.events = [event]
+    model.requests.clear()
+    await refresh.execute()
+
+    assert (await _entries_by_id(store))[EventId("evt-1")].listed
+    assert (await store.current()).version != version_while_unlisted
+    assert model.requests == []

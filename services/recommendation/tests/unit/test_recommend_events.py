@@ -238,17 +238,20 @@ async def test_no_orders_and_no_preference_text_uses_upcoming() -> None:
     sooner = catalog_event("evt-sooner", starts_at=STARTS_AT + timedelta(days=1))
     await _publish_events(store, emb, [(True, later), (True, sooner)])
 
+    chat = FakeChatModel()
     use_case = RecommendEvents(
         index_store=store,
         order_history=FakeOrderHistory({}),
         embedding_model=emb,
-        chat_model=FakeChatModel(),
+        chat_model=chat,
         clock=lambda: STARTS_AT - timedelta(days=1),
     )
     result = await use_case.execute(_caller())
 
     assert result.basis is Basis.UPCOMING
     assert [i.event.event_id for i in result.items] == [EventId("evt-sooner"), EventId("evt-later")]
+    assert all(i.explanation is None for i in result.items)
+    assert len(chat.requests) == 0
 
 
 async def test_bought_events_missing_from_index_falls_back_to_upcoming() -> None:
@@ -408,7 +411,7 @@ async def test_chat_model_invented_event_is_discarded() -> None:
         chat_model=chat,
         clock=lambda: STARTS_AT - timedelta(days=1),
     )
-    result = await use_case.execute(_caller())
+    result = await use_case.execute(_caller(), preference_text="rock")
 
     assert [i.event.event_id for i in result.items] == [EventId("evt-1"), EventId("evt-2")]
     assert all(i.explanation is not None for i in result.items)
@@ -430,7 +433,7 @@ async def test_chat_model_event_without_explanation_gets_none() -> None:
         chat_model=chat,
         clock=lambda: STARTS_AT - timedelta(days=1),
     )
-    result = await use_case.execute(_caller())
+    result = await use_case.execute(_caller(), preference_text="rock")
 
     assert result.items[0].explanation is not None
     assert result.items[1].explanation is None
@@ -468,7 +471,7 @@ async def test_chat_model_explanation_over_300_chars_is_discarded() -> None:
         chat_model=VerboseChatModel(),
         clock=lambda: STARTS_AT - timedelta(days=1),
     )
-    result = await use_case.execute(_caller())
+    result = await use_case.execute(_caller(), preference_text="rock")
 
     assert result.items[0].explanation is None
 
@@ -520,7 +523,7 @@ async def test_degraded_chat_model_error_returns_null_explanations() -> None:
         chat_model=FakeChatModel(mode=ChatMode.FAIL),
         clock=lambda: STARTS_AT - timedelta(days=1),
     )
-    result = await use_case.execute(_caller())
+    result = await use_case.execute(_caller(), preference_text="rock")
 
     assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
     assert result.items[0].explanation is None
@@ -542,7 +545,7 @@ async def test_degraded_chat_model_timeout_returns_null_explanations() -> None:
         clock=lambda: STARTS_AT - timedelta(days=1),
         chat_timeout=0.05,
     )
-    result = await use_case.execute(_caller())
+    result = await use_case.execute(_caller(), preference_text="rock")
 
     assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
     assert result.items[0].explanation is None

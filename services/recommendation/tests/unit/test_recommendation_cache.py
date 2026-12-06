@@ -157,12 +157,12 @@ async def test_chat_model_failure_is_not_cached_and_recovers_when_available() ->
     await _publish(store, emb, [catalog_event("evt-1")])
 
     uc = RecommendEvents(store, FakeOrderHistory({}), emb, chat, cache, clock=clock)
-    res1 = await uc.execute(_caller("u1"))
+    res1 = await uc.execute(_caller("u1"), preference_text="rock")
     assert res1.items[0].explanation is None
 
     # Chat recovers -> must NOT serve un-explained cached result
     chat.mode = ChatMode.EXPLAIN_ALL
-    res2 = await uc.execute(_caller("u1"))
+    res2 = await uc.execute(_caller("u1"), preference_text="rock")
     assert res2.items[0].explanation is not None
 
 
@@ -202,15 +202,14 @@ async def test_degraded_sales_or_embedding_results_are_never_cached() -> None:
     await _publish(store, emb, [catalog_event("evt-1"), catalog_event("evt-2")])
 
     uc = RecommendEvents(store, orders, emb, FakeChatModel(), cache, clock=clock)
-    res1 = await uc.execute(_caller("u1"))
+    res1 = await uc.execute(_caller("u1"), preference_text="rock")
     assert [i.event.event_id for i in res1.items] == [EventId("evt-1"), EventId("evt-2")]
 
-    # Sales recovers (still empty list? No, u1 has evt-1!). If res1 were cached under bought=[], wait:
     # Even if u1 had empty orders when sales failed, when sales recovers it must recompute.
     orders.orders["u1"] = []
     orders.mode = FakeBehavior.ANSWER
     chat_before = len(uc._chat_model.requests)  # type: ignore[union-attr]
-    await uc.execute(_caller("u1"))
+    await uc.execute(_caller("u1"), preference_text="rock")
     assert len(uc._chat_model.requests) == chat_before + 1  # type: ignore[union-attr]
 
 

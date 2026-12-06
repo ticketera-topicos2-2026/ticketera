@@ -156,7 +156,7 @@ class RecommendEvents:
 
         explanations: dict[EventId, str] = {}
         chat_failed = False
-        if events and self._chat_model is not None:
+        if events and self._chat_model is not None and basis is not Basis.UPCOMING:
             bought_titles = tuple(entry.event.title for entry in history_entries[:MAX_BOUGHT_TITLES])
             try:
                 async with asyncio.timeout(self._chat_timeout):

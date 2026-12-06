@@ -1,0 +1,33 @@
+meta {
+  name: 6. List Own Orders
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/orders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{clientToken}}
+}
+
+script:post-response {
+  test("purchased order is first without ticket code", () => {
+    expect(res.body.items[0].order_id).to.equal(bru.getVar("purchasedOrderId"));
+    expect(res.body.items[0].tickets).to.be.undefined;
+    expect(res.body.items[0].code).to.be.undefined;
+  });
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: gte 1
+}
+
+docs {
+  Req: A CLIENT lists their own orders.
+  Scenario: Order just created.
+}

@@ -87,6 +87,24 @@ class InMemoryOrderRepo(OrderRepository):
     def find_by_id(self, order_id: str) -> Order | None:
         return self.orders.get(order_id)
 
+    def list_by_customer(self, customer_id: str, limit: int = 20, offset: int = 0) -> tuple[list[Any], int]:
+        from sales.application.dtos import OrderSummaryDTO
+
+        customer_orders = [o for o in reversed(list(self.orders.values())) if o.customer_id == customer_id]
+        total = len(customer_orders)
+        page = customer_orders[offset : offset + limit]
+        items = [
+            OrderSummaryDTO(
+                order_id=o.order_id,
+                event_id=o.event_id,
+                status=o.status.value,
+                total_amount_centavos=o.total_amount.amount_centavos,
+                currency=o.total_amount.currency,
+            )
+            for o in page
+        ]
+        return items, total
+
 
 class InMemoryIdempotencyStore(IdempotencyStore):
     def __init__(self) -> None:
@@ -258,3 +276,132 @@ def test_get_order_bola_protection(client: TestClient) -> None:
     # Admin can view -> 200
     resp_admin = client.get(f"/orders/{order_id}", headers={"Authorization": f"Bearer {admin_token}"})
     assert resp_admin.status_code == 200
+
+
+def test_list_orders_client_with_orders_and_without_orders(client: TestClient) -> None:
+    """Req: A CLIENT lists their own orders.
+    Scenarios: CLIENT with orders; CLIENT without orders; Order just created.
+    """
+    admin_token = _make_jwt("admin-1", ["ADMIN"])
+    usr10_token = _make_jwt("usr-10", ["CLIENT"])
+    usr_empty_token = _make_jwt("usr-empty", ["CLIENT"])
+
+    # Empty client
+    resp_empty = client.get("/orders", headers={"Authorization": f"Bearer {usr_empty_token}"})
+    assert resp_empty.status_code == 200
+    assert resp_empty.json() == {"items": [], "limit": 20, "offset": 0, "total": 0}
+
+    # Seed two events and buy two orders for usr-10
+    client.post(
+        "/events/ev-1/inventory",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={"seats": [{"seat_id": "A-1", "category": "GENERAL", "price_centavos": 1000}]},
+    )
+    client.post(
+        "/events/ev-2/inventory",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={"seats": [{"seat_id": "B-1", "category": "VIP", "price_centavos": 5000}]},
+    )
+
+    o1_resp = client.post(
+        "/events/ev-1/orders",
+        headers={"Authorization": f"Bearer {usr10_token}", "Idempotency-Key": str(uuid.uuid4())},
+        json={"seat_ids": ["A-1"]},
+    )
+    assert o1_resp.status_code == 201
+    o1_id = o1_resp.json()["order_id"]
+
+    o2_resp = client.post(
+        "/events/ev-2/orders",
+        headers={"Authorization": f"Bearer {usr10_token}", "Idempotency-Key": str(uuid.uuid4())},
+        json={"seat_ids": ["B-1"]},
+    )
+    assert o2_resp.status_code == 201
+    o2_id = o2_resp.json()["order_id"]
+
+    resp = client.get("/orders", headers={"Authorization": f"Bearer {usr10_token}"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["total"] == 2
+    assert [item["order_id"] for item in body["items"]] == [o2_id, o1_id]
+    first = body["items"][0]
+    assert set(first.keys()) == {"order_id", "event_id", "status", "total_amount_centavos", "currency"}
+    assert "tickets" not in first
+    assert "code" not in first
+
+
+def test_list_orders_ignores_user_query_and_header_and_concurrent_clients(client: TestClient) -> None:
+    """Req: The order list accepts no user parameter.
+    Scenarios: Another user in the query string; Two CLIENTs at the same time.
+    """
+    import concurrent.futures
+
+    admin_token = _make_jwt("admin-1", ["ADMIN"])
+    usr10_token = _make_jwt("usr-10", ["CLIENT"])
+    usr20_token = _make_jwt("usr-20", ["CLIENT"])
+
+    client.post(
+        "/events/ev-1/inventory",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "seats": [
+                {"seat_id": "A-1", "category": "GENERAL", "price_centavos": 1000},
+                {"seat_id": "A-2", "category": "GENERAL", "price_centavos": 1000},
+            ]
+        },
+    )
+    o10 = client.post(
+        "/events/ev-1/orders",
+        headers={"Authorization": f"Bearer {usr10_token}", "Idempotency-Key": str(uuid.uuid4())},
+        json={"seat_ids": ["A-1"]},
+    ).json()["order_id"]
+    o20 = client.post(
+        "/events/ev-1/orders",
+        headers={"Authorization": f"Bearer {usr20_token}", "Idempotency-Key": str(uuid.uuid4())},
+        json={"seat_ids": ["A-2"]},
+    ).json()["order_id"]
+
+    # Query param customer_id and X-User-Id header must be ignored
+    resp = client.get(
+        "/orders?customer_id=usr-20",
+        headers={"Authorization": f"Bearer {usr10_token}", "X-User-Id": "usr-20"},
+    )
+    assert resp.status_code == 200
+    assert [i["order_id"] for i in resp.json()["items"]] == [o10]
+
+    # Parallel threads for two CLIENTs
+    def fetch(tok: str) -> list[str]:
+        r = client.get("/orders", headers={"Authorization": f"Bearer {tok}"})
+        assert r.status_code == 200
+        return [i["order_id"] for i in r.json()["items"]]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(fetch, usr10_token)
+        f2 = pool.submit(fetch, usr20_token)
+        assert f1.result() == [o10]
+        assert f2.result() == [o20]
+
+
+def test_list_orders_pagination_validation(client: TestClient) -> None:
+    """Req: The order list is paginated - Scenario: Limit over the maximum (plus limit=0 and offset=-1)."""
+    usr10_token = _make_jwt("usr-10", ["CLIENT"])
+
+    r_over = client.get("/orders?limit=101", headers={"Authorization": f"Bearer {usr10_token}"})
+    assert r_over.status_code == 422
+    assert "limit" in r_over.text
+
+    r_zero = client.get("/orders?limit=0", headers={"Authorization": f"Bearer {usr10_token}"})
+    assert r_zero.status_code == 422
+
+    r_neg = client.get("/orders?offset=-1", headers={"Authorization": f"Bearer {usr10_token}"})
+    assert r_neg.status_code == 422
+
+
+def test_list_orders_requires_client_role(client: TestClient) -> None:
+    """Req: Only a CLIENT lists orders - Scenarios: EVENT_OWNER; ADMIN; No token."""
+    owner_token = _make_jwt("owner-1", ["EVENT_OWNER"])
+    admin_token = _make_jwt("admin-1", ["ADMIN"])
+
+    assert client.get("/orders").status_code == 401
+    assert client.get("/orders", headers={"Authorization": f"Bearer {owner_token}"}).status_code == 403
+    assert client.get("/orders", headers={"Authorization": f"Bearer {admin_token}"}).status_code == 403

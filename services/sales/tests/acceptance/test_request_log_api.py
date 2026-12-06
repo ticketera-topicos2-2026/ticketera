@@ -46,9 +46,7 @@ class ReachableDatabaseProbe(DatabaseProbe):
 def _make_jwt(sub: str, roles: list[str]) -> str:
     header = base64.urlsafe_b64encode(json.dumps({"alg": "none"}).encode()).decode().rstrip("=")
     payload = (
-        base64.urlsafe_b64encode(
-            json.dumps({"sub": sub, "realm_access": {"roles": roles}}).encode()
-        )
+        base64.urlsafe_b64encode(json.dumps({"sub": sub, "realm_access": {"roles": roles}}).encode())
         .decode()
         .rstrip("=")
     )

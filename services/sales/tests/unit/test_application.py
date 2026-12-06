@@ -63,6 +63,25 @@ class FakeOrderRepository:
     def find_by_id(self, order_id: str) -> Order | None:
         return self.orders.get(order_id)
 
+    def list_by_customer(self, customer_id: str, limit: int = 20, offset: int = 0) -> tuple[list[Any], int]:
+        from sales.application.dtos import OrderSummaryDTO
+
+        # Preserve reverse insertion order (newest saved first)
+        customer_orders = [o for o in reversed(list(self.orders.values())) if o.customer_id == customer_id]
+        total = len(customer_orders)
+        page = customer_orders[offset : offset + limit]
+        items = [
+            OrderSummaryDTO(
+                order_id=o.order_id,
+                event_id=o.event_id,
+                status=o.status.value,
+                total_amount_centavos=o.total_amount.amount_centavos,
+                currency=o.total_amount.currency,
+            )
+            for o in page
+        ]
+        return items, total
+
 
 @dataclass
 class IdempotencyRecord:
@@ -317,3 +336,85 @@ def test_get_order_with_bola_authorization() -> None:
     # Other customer: raises OrderNotFoundError (404, not 403, preventing BOLA probing)
     with pytest.raises(OrderNotFoundError):
         use_case.execute(order_id="ord-1", requesting_user_id="usr-20", is_admin=False)
+
+
+def test_list_orders_client_with_orders() -> None:
+    """Req: A CLIENT lists their own orders - Scenario: CLIENT with orders."""
+    from sales.application.orders import ListOrdersUseCase
+
+    order_repo = FakeOrderRepository()
+    o1 = Order.create(
+        order_id="ord-1",
+        customer_id="usr-10",
+        event_id="evt-1",
+        tickets=[Ticket("t1", "ord-1", "evt-1", "A-1", "CODE-1")],
+        total_amount=Money(50000),
+    )
+    o2 = Order.create(
+        order_id="ord-2",
+        customer_id="usr-10",
+        event_id="evt-2",
+        tickets=[Ticket("t2", "ord-2", "evt-2", "B-1", "CODE-2")],
+        total_amount=Money(75000),
+    )
+    o_other = Order.create(
+        order_id="ord-other",
+        customer_id="usr-20",
+        event_id="evt-3",
+        tickets=[Ticket("t3", "ord-other", "evt-3", "C-1", "CODE-3")],
+        total_amount=Money(30000),
+    )
+    order_repo.save(o1)
+    order_repo.save(o2)
+    order_repo.save(o_other)
+
+    use_case = ListOrdersUseCase(order_repo)
+    page = use_case.execute(customer_id="usr-10")
+
+    assert page.total == 2
+    assert [item.order_id for item in page.items] == ["ord-2", "ord-1"]
+    assert page.items[0].event_id == "evt-2"
+    assert page.items[0].total_amount_centavos == 75000
+    assert page.items[0].currency == "ARS"
+    assert page.items[0].status == "CONFIRMED"
+    assert not hasattr(page.items[0], "tickets")
+
+
+def test_list_orders_client_without_orders() -> None:
+    """Req: A CLIENT lists their own orders - Scenario: CLIENT without orders."""
+    from sales.application.orders import ListOrdersUseCase
+
+    order_repo = FakeOrderRepository()
+    use_case = ListOrdersUseCase(order_repo)
+
+    page = use_case.execute(customer_id="usr-empty")
+
+    assert page.items == []
+    assert page.total == 0
+    assert page.limit == 20
+    assert page.offset == 0
+
+
+def test_list_orders_second_page() -> None:
+    """Req: The order list is paginated - Scenario: Second page."""
+    from sales.application.orders import ListOrdersUseCase
+
+    order_repo = FakeOrderRepository()
+    for idx in range(25):
+        order_repo.save(
+            Order.create(
+                order_id=f"ord-{idx:02d}",
+                customer_id="usr-10",
+                event_id=f"evt-{idx:02d}",
+                tickets=[Ticket(f"t-{idx}", f"ord-{idx:02d}", f"evt-{idx:02d}", "A-1", f"C-{idx}")],
+                total_amount=Money(10000),
+            )
+        )
+
+    use_case = ListOrdersUseCase(order_repo)
+    page = use_case.execute(customer_id="usr-10", limit=20, offset=20)
+
+    assert page.total == 25
+    assert page.limit == 20
+    assert page.offset == 20
+    assert [item.order_id for item in page.items] == ["ord-04", "ord-03", "ord-02", "ord-01", "ord-00"]

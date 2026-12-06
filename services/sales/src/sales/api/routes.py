@@ -9,6 +9,8 @@ from sales.api.auth import CurrentUser, get_current_user, require_role
 from sales.api.schemas import (
     InventoryInitRequest,
     OrderResponse,
+    OrderSummary,
+    OrderSummaryPage,
     PurchaseRequest,
     SeatResponse,
     TicketResponse,
@@ -24,7 +26,12 @@ from sales.application.inventory import (
     InitializeInventoryCommand,
     InitializeInventoryUseCase,
 )
-from sales.application.orders import GetOrderUseCase, PurchaseTicketsCommand, PurchaseTicketsUseCase
+from sales.application.orders import (
+    GetOrderUseCase,
+    ListOrdersUseCase,
+    PurchaseTicketsCommand,
+    PurchaseTicketsUseCase,
+)
 from sales.domain.exceptions import SeatNotAvailableError
 from sales.domain.models import SeatStatus
 
@@ -153,6 +160,41 @@ def purchase_tickets(
         tickets=[
             TicketResponse(ticket_id=t.ticket_id, seat_id=t.seat_id, code=t.code) for t in order.tickets
         ],
+    )
+
+
+@router.get(
+    "/orders",
+    response_model=OrderSummaryPage,
+)
+def list_own_orders(
+    request: Request,
+    current_user: Annotated[CurrentUser, Depends(require_role("CLIENT"))],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> OrderSummaryPage:
+    with request.app.state.uow_factory() as uow:
+        use_case = ListOrdersUseCase(uow.order_repo)
+        page = use_case.execute(
+            customer_id=current_user.customer_id,
+            limit=limit,
+            offset=offset,
+        )
+
+    return OrderSummaryPage(
+        items=[
+            OrderSummary(
+                order_id=item.order_id,
+                event_id=item.event_id,
+                status=item.status,
+                total_amount_centavos=item.total_amount_centavos,
+                currency=item.currency,
+            )
+            for item in page.items
+        ],
+        limit=page.limit,
+        offset=page.offset,
+        total=page.total,
     )
 
 

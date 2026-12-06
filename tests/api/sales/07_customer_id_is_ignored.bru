@@ -1,0 +1,35 @@
+meta {
+  name: 7. Customer Id Is Ignored
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/orders?customer_id=usr-other
+  body: none
+  auth: bearer
+}
+
+headers {
+  X-User-Id: usr-other
+}
+
+auth:bearer {
+  token: {{clientToken}}
+}
+
+script:post-response {
+  test("own purchased order is returned regardless of query or header", () => {
+    expect(res.body.items[0].order_id).to.equal(bru.getVar("purchasedOrderId"));
+  });
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: gte 1
+}
+
+docs {
+  Req: The order list accepts no user parameter.
+  Scenario: Another user in the query string.
+}

@@ -166,23 +166,23 @@
 
 ## 2. Sales order history (C, Mon 2026-12-07 to Wed 2026-12-09)
 
-- [ ] 2.1 [unit] Add the operation `GET /orders` and the schemas `OrderSummaryPage` and `OrderSummary` of the design
+- [x] 2.1 [unit] Add the operation `GET /orders` and the schemas `OrderSummaryPage` and `OrderSummary` of the design
   to `services/sales/openapi.yaml` (SR-14). The operation is committed here, not in group 1, because the contract test
   of `sales` would fail on `main` until the route exists. Verify: `docker compose run --rm sales pytest
   tests/test_openapi_contract.py` fails.
-- [ ] 2.2 [unit] Write the use case tests in `tests/unit/test_application.py` with `fake_uow.py` (red) (Req A CLIENT
+- [x] 2.2 [unit] Write the use case tests in `tests/unit/test_application.py` with `fake_uow.py` (red) (Req A CLIENT
   lists their own orders - Scenarios: CLIENT with orders; CLIENT without orders. Req The order list is paginated -
   Scenario: Second page). Verify: the tests fail.
-- [ ] 2.3 Implement the use case that lists a customer's orders, newest first, as summaries without tickets and with
+- [x] 2.3 Implement the use case that lists a customer's orders, newest first, as summaries without tickets and with
   their total, and the repository port method it needs. Verify: the tests of 2.2 pass.
-- [ ] 2.4 [integration] Write the PostgreSQL repository tests in `tests/integration/test_postgres_repositories.py`
+- [x] 2.4 [integration] Write the PostgreSQL repository tests in `tests/integration/test_postgres_repositories.py`
   (red): only the given customer's orders, newest first, with `limit`, `offset` and `total`; two sessions listing for
   two customers at the same time each get only their own (Req The order list accepts no user parameter - Scenario: Two
   CLIENTs at the same time, at repository level); the list answers while a purchase transaction holds its locks
   (design, Concurrency and idempotency). Verify: the tests fail.
-- [ ] 2.5 Implement the query in `infrastructure/repositories.py` on the existing index by customer, with no migration.
+- [x] 2.5 Implement the query in `infrastructure/repositories.py` on the existing index by customer, with no migration.
   Verify: the tests of 2.4 pass; `tests/test_migrations.py` passes unchanged.
-- [ ] 2.6 [unit] Write the API tests in `tests/unit/test_api_endpoints.py` (red): `200` with the summary fields and no
+- [x] 2.6 [unit] Write the API tests in `tests/unit/test_api_endpoints.py` (red): `200` with the summary fields and no
   ticket code (Req A CLIENT lists their own orders - Scenarios: CLIENT with orders; CLIENT without orders; Order just
   created); `customer_id=usr-20` in the query string and an `X-User-Id` header are ignored (Req The order list accepts
   no user parameter - Scenario: Another user in the query string); two `CLIENT` users in parallel threads get their
@@ -190,9 +190,9 @@
   `offset=-1` give `422` (Req The order list is paginated - Scenario: Limit over the maximum); `EVENT_OWNER`, `ADMIN`
   and no token give `403`, `403` and `401` (Req Only a CLIENT lists orders - Scenarios: EVENT_OWNER; ADMIN; No token).
   Verify: the tests fail.
-- [ ] 2.7 Implement the route and its schemas in `api/`. Verify: the tests of 2.1 and 2.6 pass; `pytest --cov` keeps
+- [x] 2.7 Implement the route and its schemas in `api/`. Verify: the tests of 2.1 and 2.6 pass; `pytest --cov` keeps
   80 % or more; `bin/lint` and `mypy` pass.
-- [ ] 2.8 [bruno] Add to `tests/api/sales/` the requests `06_list_own_orders` (the order of `03_purchase_tickets` is
+- [x] 2.8 [bruno] Add to `tests/api/sales/` the requests `06_list_own_orders` (the order of `03_purchase_tickets` is
   first, with no ticket code), `07_customer_id_is_ignored`, `08_limit_over_the_maximum`, `09_event_owner_forbidden`,
   `10_admin_forbidden` and `11_orders_need_a_token` (Req A CLIENT lists their own orders - Scenario: Order just
   created; Req The order list accepts no user parameter - Scenario: Another user in the query string; Req The order

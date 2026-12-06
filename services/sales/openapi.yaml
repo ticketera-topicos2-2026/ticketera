@@ -126,6 +126,42 @@ paths:
           description: One or more requested seats are not available.
         '422':
           description: Idempotency key payload mismatch, empty seats, or duplicate seat IDs.
+  /orders:
+    get:
+      summary: List own orders
+      description: Lists the authenticated CLIENT's own orders, newest first, without ticket codes.
+      operationId: list_own_orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Paginated list of own order summaries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderSummaryPage'
+        '401':
+          description: No valid bearer token.
+        '403':
+          description: The user is not a CLIENT.
+        '422':
+          description: Invalid limit or offset.
   /orders/{order_id}:
     get:
       summary: Get order details
@@ -236,3 +272,33 @@ components:
         created_at:
           type: string
           format: date-time
+    OrderSummary:
+      type: object
+      required: [order_id, event_id, status, total_amount_centavos, currency]
+      properties:
+        order_id:
+          type: string
+        event_id:
+          type: string
+        status:
+          type: string
+          example: CONFIRMED
+        total_amount_centavos:
+          type: integer
+        currency:
+          type: string
+          example: ARS
+    OrderSummaryPage:
+      type: object
+      required: [items, limit, offset, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          type: integer

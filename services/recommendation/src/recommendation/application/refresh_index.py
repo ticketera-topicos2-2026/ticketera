@@ -13,6 +13,7 @@ from recommendation.application.ports import (
     EventIndexStore,
     IndexEntry,
     IndexSnapshot,
+    ModelUnavailable,
 )
 from recommendation.domain.event_index import EventIndex
 from recommendation.domain.models import CatalogEvent, EventId, Vector
@@ -29,7 +30,9 @@ class RefreshIndex:
         self._store = store
 
     async def execute(self) -> IndexSnapshot:
-        """Refreshes the index and returns the current snapshot afterwards."""
+        """Refreshes the index and returns the current snapshot afterwards. Raises CatalogUnavailable, leaving
+        the index unchanged, when the catalog cannot be read completely; a failing embedding model raises
+        nothing: the events it could not embed wait for the next refresh."""
         listed = await self._catalog.list_events()
         snapshot = await self._store.current()
         index = EventIndex(await snapshot.entries())
@@ -42,9 +45,16 @@ class RefreshIndex:
         )
 
     async def _embed(self, events: Sequence[CatalogEvent]) -> dict[EventId, Vector]:
+        """The vectors of the events, by id, in batches. When a batch fails, the events not embedded yet are
+        left out and tried again at the next refresh (design, Index Refresh: Failed batch); the refresh stops
+        asking, since a model that fails, such as one whose quota is exhausted, usually fails the next batch
+        too."""
         vectors: dict[EventId, Vector] = {}
         for start in range(0, len(events), EMBEDDING_BATCH_SIZE):
             batch = events[start : start + EMBEDDING_BATCH_SIZE]
-            batch_vectors = await self._embedding_model.embed_events(batch)
+            try:
+                batch_vectors = await self._embedding_model.embed_events(batch)
+            except ModelUnavailable:
+                break
             vectors.update(zip((event.event_id for event in batch), batch_vectors, strict=True))
         return vectors

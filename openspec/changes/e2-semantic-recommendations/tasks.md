@@ -216,7 +216,7 @@
 - [x] 3.3 [early] Implement `RefreshIndex` in `application/` and the invariants of `EventIndex` in `domain/` (one
   embedding model; the version changes only when an entry is added, changed or no longer listed). Verify: the tests of
   3.2 pass.
-- [ ] 3.4 [early] [unit] Write the failure tests of `RefreshIndex` (red): with the reader failing, the current snapshot
+- [x] 3.4 [early] [unit] Write the failure tests of `RefreshIndex` (red): with the reader failing, the current snapshot
   and version stay the same (Req A failed refresh keeps the previous index - Scenario: Catalog unavailable); with the
   reader failing on the second page, nothing changes and no event is marked as no longer listed (Scenario: Catalog
   fails halfway); with the embedding model failing after 60 of 100 new events, the 60 can be found and the next refresh
@@ -224,7 +224,7 @@
   exhausted); a changed event whose batch fails keeps its previous entry; an event the reader no longer lists is kept,
   marked, skipped by `most_similar` and `next_upcoming` and returned by `find` (Req Events no longer listed remain only
   as history - Scenario: Event no longer listed). Verify: the tests fail.
-- [ ] 3.5 [early] Implement the failure handling of 3.4 in `RefreshIndex`. Verify: the tests of 3.4 pass.
+- [x] 3.5 [early] Implement the failure handling of 3.4 in `RefreshIndex`. Verify: the tests of 3.4 pass.
 - [ ] 3.6 [early] [unit] Write the catalog reader tests with a simulated `httpx` transport (red): it reads
   `GET http://catalog:8000/events` with `limit=100` page by page until `total`, and 150 events over two pages give 150
   events (Req The index is built at startup - Scenario: Catalog with several pages); a `total` that changes between

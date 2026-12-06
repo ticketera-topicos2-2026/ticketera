@@ -15,6 +15,7 @@ from recommendation.application.ports import (
     OrderHistory,
     OrderHistoryUnavailable,
     RecommendationCache,
+    ResultKey,
     SearchCriteria,
 )
 from recommendation.domain.models import (
@@ -90,12 +91,25 @@ class RecommendEvents:
         snapshot = await self._index_store.current()
 
         unique_bought_ids: list[EventId] = []
+        order_history_failed = False
         try:
             async with asyncio.timeout(self._order_history_timeout):
                 raw_bought_ids = await self._order_history.bought_event_ids(caller)
                 unique_bought_ids = list(dict.fromkeys(raw_bought_ids))
         except (TimeoutError, OrderHistoryUnavailable):
+            order_history_failed = True
             unique_bought_ids = []
+
+        result_key = ResultKey(
+            sub=caller.sub,
+            bought_event_ids=frozenset(unique_bought_ids),
+            preference_text=pref,
+            index_version=snapshot.version,
+        )
+        if not order_history_failed and self._cache is not None:
+            cached = self._cache.get_result(result_key)
+            if cached is not None and all(item.event.starts_at > now for item in cached.items):
+                return cached
 
         history_entries = (await snapshot.find(unique_bought_ids))[:MAX_HISTORY_EVENTS]
         criteria = SearchCriteria(
@@ -105,12 +119,19 @@ class RecommendEvents:
         )
 
         pref_vector: Vector | None = None
+        embedding_failed = False
         if pref is not None:
-            try:
-                async with asyncio.timeout(self._embedding_timeout):
-                    pref_vector = await self._embedding_model.embed_text(pref)
-            except (TimeoutError, ModelUnavailable):
-                pref_vector = None
+            if self._cache is not None:
+                pref_vector = self._cache.get_embedding(self._embedding_model.model_id, pref)
+            if pref_vector is None:
+                try:
+                    async with asyncio.timeout(self._embedding_timeout):
+                        pref_vector = await self._embedding_model.embed_text(pref)
+                    if self._cache is not None:
+                        self._cache.put_embedding(self._embedding_model.model_id, pref, pref_vector)
+                except (TimeoutError, ModelUnavailable):
+                    embedding_failed = True
+                    pref_vector = None
 
         has_history = len(history_entries) > 0
         has_pref = pref_vector is not None
@@ -135,6 +156,7 @@ class RecommendEvents:
             events = await snapshot.next_upcoming(criteria)
 
         explanations: dict[EventId, str] = {}
+        chat_failed = False
         if events and self._chat_model is not None:
             bought_titles = tuple(entry.event.title for entry in history_entries[:MAX_BOUGHT_TITLES])
             try:
@@ -152,9 +174,19 @@ class RecommendEvents:
                     if isinstance(text, str) and 1 <= len(text.strip()) <= MAX_EXPLANATION_LENGTH
                 }
             except (TimeoutError, ModelUnavailable):
+                chat_failed = True
                 explanations = {}
 
-        return RecommendationList(
+        result = RecommendationList(
             basis=basis,
             items=tuple(Recommendation(event=ev, explanation=explanations.get(ev.event_id)) for ev in events),
         )
+        if (
+            self._cache is not None
+            and not order_history_failed
+            and not embedding_failed
+            and not chat_failed
+        ):
+            self._cache.put_result(result_key, result)
+
+        return result

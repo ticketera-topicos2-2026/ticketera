@@ -1,37 +1,125 @@
-"""Recommend-events use case (spec recommendation/event-recommendations).
+"""RecommendEvents use case (tasks 4.2, 4.4, 4.6, 4.8, 4.10)."""
 
-Task 1.15 gives it only the minimum the API needs: the next upcoming events of the current index snapshot.
-Group 4 (C) completes it with the bases, the exclusions, the explanations, the time limits and the cache
-(SR-07, SR-10 to SR-12).
-"""
-
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
-from recommendation.application.ports import Caller, EventIndexStore, SearchCriteria
-from recommendation.domain.models import Basis, PreferenceText, Recommendation, RecommendationList
+from recommendation.application.ports import (
+    Caller,
+    ChatModel,
+    EmbeddingModel,
+    EventIndexStore,
+    OrderHistory,
+    RecommendationCache,
+    SearchCriteria,
+)
+from recommendation.domain.models import (
+    Basis,
+    CatalogEvent,
+    EventId,
+    PreferenceText,
+    Recommendation,
+    RecommendationList,
+    Vector,
+)
+
+MAX_HISTORY_EVENTS = 10
 
 
-def utc_now() -> datetime:
+def _default_clock() -> datetime:
     return datetime.now(UTC)
 
 
+def _average_vector(vectors: Sequence[Vector]) -> Vector:
+    count = len(vectors)
+    dims = len(vectors[0])
+    return tuple(sum(v[i] for v in vectors) / count for i in range(dims))
+
+
+def _alternate(first: Sequence[CatalogEvent], second: Sequence[CatalogEvent], limit: int) -> list[CatalogEvent]:
+    """Alternates items from two ranked lists without duplicating events, up to `limit`."""
+    result: list[CatalogEvent] = []
+    seen: set[EventId] = set()
+    max_len = max(len(first), len(second))
+    for i in range(max_len):
+        for source in (first, second):
+            if i < len(source):
+                ev = source[i]
+                if ev.event_id not in seen:
+                    seen.add(ev.event_id)
+                    result.append(ev)
+                    if len(result) == limit:
+                        return result
+    return result
+
+
 class RecommendEvents:
-    """Recommends at most 5 events to a caller. `clock` gives the current time, so a test can set it; the
-    real UTC time is the default."""
+    """Recommends up to 5 upcoming events using purchase history, preference text, or upcoming fallback."""
 
-    def __init__(self, index_store: EventIndexStore, clock: Callable[[], datetime] = utc_now) -> None:
+    def __init__(
+        self,
+        index_store: EventIndexStore,
+        order_history: OrderHistory,
+        embedding_model: EmbeddingModel,
+        chat_model: ChatModel | None = None,
+        cache: RecommendationCache | None = None,
+        *,
+        clock: Callable[[], datetime] = _default_clock,
+        order_history_timeout: float = 2.0,
+        embedding_timeout: float = 2.0,
+        chat_timeout: float = 4.5,
+    ) -> None:
         self._index_store = index_store
+        self._order_history = order_history
+        self._embedding_model = embedding_model
+        self._chat_model = chat_model
+        self._cache = cache
         self._clock = clock
+        self._order_history_timeout = order_history_timeout
+        self._embedding_timeout = embedding_timeout
+        self._chat_timeout = chat_timeout
 
-    async def execute(self, caller: Caller, preference_text: PreferenceText | None) -> RecommendationList:
-        """The next upcoming events of the current snapshot, earliest first, without explanations, or
-        IndexUnavailable.
-
-        Group 4 uses both parameters: `caller` to read the caller's orders from sales and to key the cache,
-        and `preference_text` to search the index by it. Until then they are ignored.
-        """
+    async def execute(self, caller: Caller, preference_text: str | None = None) -> RecommendationList:
+        pref = PreferenceText.parse(preference_text)
+        now = self._clock()
         snapshot = await self._index_store.current()
-        criteria = SearchCriteria(limit=RecommendationList.MAX_ITEMS, now=self._clock())
-        events = await snapshot.next_upcoming(criteria)
-        return RecommendationList(Basis.UPCOMING, tuple(Recommendation(event) for event in events))
+
+        raw_bought_ids = await self._order_history.bought_event_ids(caller)
+        unique_bought_ids = list(dict.fromkeys(raw_bought_ids))
+
+        history_entries = (await snapshot.find(unique_bought_ids))[:MAX_HISTORY_EVENTS]
+        criteria = SearchCriteria(
+            limit=RecommendationList.MAX_ITEMS,
+            now=now,
+            excluded_ids=frozenset(unique_bought_ids),
+        )
+
+        pref_vector: Vector | None = None
+        if pref is not None:
+            pref_vector = await self._embedding_model.embed_text(pref)
+
+        has_history = len(history_entries) > 0
+        has_pref = pref_vector is not None
+
+        if has_history and has_pref:
+            basis = Basis.HISTORY_AND_PREFERENCES
+            history_vec = _average_vector([entry.vector for entry in history_entries])
+            assert pref_vector is not None
+            hist_events = await snapshot.most_similar(history_vec, criteria)
+            pref_events = await snapshot.most_similar(pref_vector, criteria)
+            events = _alternate(hist_events, pref_events, RecommendationList.MAX_ITEMS)
+        elif has_history:
+            basis = Basis.HISTORY
+            history_vec = _average_vector([entry.vector for entry in history_entries])
+            events = await snapshot.most_similar(history_vec, criteria)
+        elif has_pref:
+            basis = Basis.PREFERENCES
+            assert pref_vector is not None
+            events = await snapshot.most_similar(pref_vector, criteria)
+        else:
+            basis = Basis.UPCOMING
+            events = await snapshot.next_upcoming(criteria)
+
+        return RecommendationList(
+            basis=basis,
+            items=tuple(Recommendation(event=ev) for ev in events),
+        )

@@ -174,13 +174,17 @@ async def test_history_and_preference_text_alternates_results_without_duplicates
         starts_at=STARTS_AT + timedelta(days=1),
     )
     c_tech_1 = catalog_event(
-        "c-tech-1", title="Conf Software", event_type="CONFERENCE", description="Software datos", starts_at=STARTS_AT
+        "c-tech-1",
+        title="Conferencia de software",
+        event_type="CONFERENCE",
+        description="Software y tecnologia",
+        starts_at=STARTS_AT,
     )
     c_tech_2 = catalog_event(
         "c-tech-2",
-        title="Conf Tech",
-        event_type="CONFERENCE",
-        description="Tecnologia",
+        title="Obra sobre datos",
+        event_type="THEATER",
+        description="Teatro y tecnologia",
         starts_at=STARTS_AT + timedelta(days=1),
     )
     await _publish_events(

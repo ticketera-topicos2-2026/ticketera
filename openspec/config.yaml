@@ -1,6 +1,6 @@
 # =============================================================================
 # openspec/config.yaml  -  Ticketera virtual para eventos (microservicios)
-# Versión del archivo: 0.4.0  (aprobada con el plan v0.5.0, reunión del 2026-11-17)
+# Versión del archivo: 0.5.0  (aprobada con el plan v0.7.0, votación del 2026-12-04)
 #
 # Notas para el equipo (en español):
 # - La extensión DEBE ser .yaml (OpenSpec no lee config.yml).
@@ -44,8 +44,10 @@ context: |
   project-bootstrap, e1-*, e2-*, e3-*.
   - Stage I (core): backend, APIs, authentication, ticket purchase without
     a payment step, mockups, React frontend.
-  - Stage II: recommendation system integration, caching and the payment
-    gateway (payments as a Legacy Wrapper).
+  - Stage II (D-40): only semantic recommendations with RAG in the
+    recommendation service, with a cache in the service's memory. The
+    payment gateway, the React screens and the closing of
+    project-bootstrap stay pending.
   - Stage III: sales queues, refunds, advanced search, stress test.
 
   ## Candidate bounded contexts (hypothesis until Event Storming)
@@ -54,9 +56,14 @@ context: |
     (performers), event types, publication lifecycle.
   - sales (core): availability, temporary reservations with expiration,
     orders, tickets, idempotency; refunds in Stage III.
-  - payments (generic, Stage II): simulated, idempotent payment gateway.
-    In Stage I it is only a skeleton with /health.
-  - Later: recommendation (II), search (III), sales-queue (III).
+  - payments (generic, pending by D-40): simulated, idempotent payment
+    gateway. For now it is only a skeleton with /health.
+  - recommendation (supporting, Stage II): semantic recommendations from
+    the purchase history and an optional preference text. It keeps an
+    embedded Chroma index, rebuilt from the public catalog API, and has
+    no PostgreSQL database. Its only call into the core is a read-only
+    GET /orders in sales (D-41).
+  - Later: search (III), sales-queue (III).
 
   ## Domain rules that must never be violated
   - A ticket is never sold twice (seat or zone capacity), under concurrency.
@@ -75,10 +82,13 @@ context: |
     infrastructure/ (database, messaging), api/ (FastAPI routers).
   - Database per service: one PostgreSQL container, one logical database
     and credentials per service. No service reads another service's data.
+    A service that stores only an index it can rebuild from the APIs of
+    other services, such as recommendation, has no logical database.
   - API gateway (NGINX) is the only entry point to the API.
   - Stage I: synchronous REST with idempotency keys; integration events are
     already documented in designs. Asynchronous messaging (RabbitMQ) and
-    eventual consistency start in Stage II.
+    eventual consistency are deferred: there is no RabbitMQ or Redis in
+    Stage II (D-40), where recommendation reads the public catalog API.
   - HTTP request log (all services): start a timer on arrival, process
     authentication, record method, path, user, status and duration, then
     return the response. Authentication failures are logged too.
@@ -100,6 +110,8 @@ context: |
     dependencies; Ruff (lint and format); mypy (type check).
   - Tests: pytest, pytest-cov; integration tests against real PostgreSQL.
   - Identity: Keycloak (OAuth 2.0 / OpenID Connect, JWT, RBAC).
+  - Models (Stage II, D-42): Gemini free tier for chat and embeddings,
+    behind ports; fake adapters in CI and when no key is set.
   - Infrastructure: Docker, Docker Compose, GitHub Actions.
 
   ## Development environment (Docker-only)

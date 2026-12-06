@@ -96,7 +96,7 @@
   start time; `find` also returns entries no longer listed; a store set to fail raises `IndexUnavailable` (design,
   Domain Model: `EventIndex`; Req Events no longer listed remain only as history - Scenario: Event no longer listed,
   at store level). Verify: the suite fails.
-- [ ] 1.7 Implement the in-memory `EventIndexStore` and `IndexSnapshot` in `infrastructure/fakes/`, then push the
+- [x] 1.7 Implement the in-memory `EventIndexStore` and `IndexSnapshot` in `infrastructure/fakes/`, then push the
   branch on Mon 2026-12-07 so B and C can start their `[early]` tasks. Verify: the suite of 1.6 passes; the branch is
   on GitHub.
 - [ ] 1.8 [unit] Write `tests/acceptance/test_service_access.py` (red), the token-claims tests of `sales` applied to

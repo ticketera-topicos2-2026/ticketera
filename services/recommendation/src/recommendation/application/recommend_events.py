@@ -4,10 +4,12 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from recommendation.application.ports import (
+    MAX_BOUGHT_TITLES,
     Caller,
     ChatModel,
     EmbeddingModel,
     EventIndexStore,
+    ExplanationRequest,
     OrderHistory,
     RecommendationCache,
     SearchCriteria,
@@ -23,6 +25,7 @@ from recommendation.domain.models import (
 )
 
 MAX_HISTORY_EVENTS = 10
+MAX_EXPLANATION_LENGTH = 300
 
 
 def _default_clock() -> datetime:
@@ -119,7 +122,23 @@ class RecommendEvents:
             basis = Basis.UPCOMING
             events = await snapshot.next_upcoming(criteria)
 
+        explanations: dict[EventId, str] = {}
+        if events and self._chat_model is not None:
+            bought_titles = tuple(entry.event.title for entry in history_entries[:MAX_BOUGHT_TITLES])
+            raw_explanations = await self._chat_model.explain(
+                ExplanationRequest(
+                    events=tuple(events),
+                    preference_text=pref,
+                    bought_titles=bought_titles,
+                )
+            )
+            explanations = {
+                event_id: text.strip()
+                for event_id, text in raw_explanations.items()
+                if isinstance(text, str) and 1 <= len(text.strip()) <= MAX_EXPLANATION_LENGTH
+            }
+
         return RecommendationList(
             basis=basis,
-            items=tuple(Recommendation(event=ev) for ev in events),
+            items=tuple(Recommendation(event=ev, explanation=explanations.get(ev.event_id)) for ev in events),
         )

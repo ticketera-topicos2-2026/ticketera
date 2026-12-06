@@ -278,20 +278,20 @@ def test_get_order_bola_protection(client: TestClient) -> None:
     assert resp_admin.status_code == 200
 
 
-def test_list_orders_client_with_orders_and_without_orders(client: TestClient) -> None:
-    """Req: A CLIENT lists their own orders.
-    Scenarios: CLIENT with orders; CLIENT without orders; Order just created.
-    """
-    admin_token = _make_jwt("admin-1", ["ADMIN"])
-    usr10_token = _make_jwt("usr-10", ["CLIENT"])
+def test_list_orders_client_without_orders(client: TestClient) -> None:
+    """Req: A CLIENT lists their own orders - Scenario: CLIENT without orders."""
     usr_empty_token = _make_jwt("usr-empty", ["CLIENT"])
 
-    # Empty client
     resp_empty = client.get("/orders", headers={"Authorization": f"Bearer {usr_empty_token}"})
     assert resp_empty.status_code == 200
     assert resp_empty.json() == {"items": [], "limit": 20, "offset": 0, "total": 0}
 
-    # Seed two events and buy two orders for usr-10
+
+def test_list_orders_client_with_orders(client: TestClient) -> None:
+    """Req: A CLIENT lists their own orders - Scenarios: CLIENT with orders; Order just created."""
+    admin_token = _make_jwt("admin-1", ["ADMIN"])
+    usr10_token = _make_jwt("usr-10", ["CLIENT"])
+
     client.post(
         "/events/ev-1/inventory",
         headers={"Authorization": f"Bearer {admin_token}"},
@@ -330,10 +330,43 @@ def test_list_orders_client_with_orders_and_without_orders(client: TestClient) -
     assert "code" not in first
 
 
-def test_list_orders_ignores_user_query_and_header_and_concurrent_clients(client: TestClient) -> None:
-    """Req: The order list accepts no user parameter.
-    Scenarios: Another user in the query string; Two CLIENTs at the same time.
-    """
+def test_list_orders_ignores_user_query_and_header(client: TestClient) -> None:
+    """Req: The order list accepts no user parameter - Scenario: Another user in the query string."""
+    admin_token = _make_jwt("admin-1", ["ADMIN"])
+    usr10_token = _make_jwt("usr-10", ["CLIENT"])
+    usr20_token = _make_jwt("usr-20", ["CLIENT"])
+
+    client.post(
+        "/events/ev-1/inventory",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "seats": [
+                {"seat_id": "A-1", "category": "GENERAL", "price_centavos": 1000},
+                {"seat_id": "A-2", "category": "GENERAL", "price_centavos": 1000},
+            ]
+        },
+    )
+    o10 = client.post(
+        "/events/ev-1/orders",
+        headers={"Authorization": f"Bearer {usr10_token}", "Idempotency-Key": str(uuid.uuid4())},
+        json={"seat_ids": ["A-1"]},
+    ).json()["order_id"]
+    client.post(
+        "/events/ev-1/orders",
+        headers={"Authorization": f"Bearer {usr20_token}", "Idempotency-Key": str(uuid.uuid4())},
+        json={"seat_ids": ["A-2"]},
+    )
+
+    resp = client.get(
+        "/orders?customer_id=usr-20",
+        headers={"Authorization": f"Bearer {usr10_token}", "X-User-Id": "usr-20"},
+    )
+    assert resp.status_code == 200
+    assert [i["order_id"] for i in resp.json()["items"]] == [o10]
+
+
+def test_list_orders_two_clients_at_the_same_time(client: TestClient) -> None:
+    """Req: The order list accepts no user parameter - Scenario: Two CLIENTs at the same time."""
     import concurrent.futures
 
     admin_token = _make_jwt("admin-1", ["ADMIN"])
@@ -361,15 +394,6 @@ def test_list_orders_ignores_user_query_and_header_and_concurrent_clients(client
         json={"seat_ids": ["A-2"]},
     ).json()["order_id"]
 
-    # Query param customer_id and X-User-Id header must be ignored
-    resp = client.get(
-        "/orders?customer_id=usr-20",
-        headers={"Authorization": f"Bearer {usr10_token}", "X-User-Id": "usr-20"},
-    )
-    assert resp.status_code == 200
-    assert [i["order_id"] for i in resp.json()["items"]] == [o10]
-
-    # Parallel threads for two CLIENTs
     def fetch(tok: str) -> list[str]:
         r = client.get("/orders", headers={"Authorization": f"Bearer {tok}"})
         assert r.status_code == 200
@@ -397,11 +421,18 @@ def test_list_orders_pagination_validation(client: TestClient) -> None:
     assert r_neg.status_code == 422
 
 
-def test_list_orders_requires_client_role(client: TestClient) -> None:
-    """Req: Only a CLIENT lists orders - Scenarios: EVENT_OWNER; ADMIN; No token."""
-    owner_token = _make_jwt("owner-1", ["EVENT_OWNER"])
-    admin_token = _make_jwt("admin-1", ["ADMIN"])
-
+def test_list_orders_without_token_returns_401(client: TestClient) -> None:
+    """Req: Only a CLIENT lists orders - Scenario: No token."""
     assert client.get("/orders").status_code == 401
+
+
+def test_list_orders_event_owner_forbidden(client: TestClient) -> None:
+    """Req: Only a CLIENT lists orders - Scenario: EVENT_OWNER."""
+    owner_token = _make_jwt("owner-1", ["EVENT_OWNER"])
     assert client.get("/orders", headers={"Authorization": f"Bearer {owner_token}"}).status_code == 403
+
+
+def test_list_orders_admin_forbidden(client: TestClient) -> None:
+    """Req: Only a CLIENT lists orders - Scenario: ADMIN."""
+    admin_token = _make_jwt("admin-1", ["ADMIN"])
     assert client.get("/orders", headers={"Authorization": f"Bearer {admin_token}"}).status_code == 403

@@ -418,6 +418,7 @@ def test_postgres_order_repository_list_does_not_block_under_purchase_locks(
 
         # Transaction 2 reads committed orders concurrently without waiting or seeing uncommitted order
         with session_factory() as read_session:
+            read_session.execute(text("SET LOCAL lock_timeout = '2s'"))
             items, total = PostgresOrderRepository(read_session).list_by_customer("usr-lock")
             assert total == 1
             assert [i.order_id for i in items] == ["ord-committed"]

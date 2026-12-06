@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from recommendation.domain.models import EventId
 from tests.builders import numbered_events
 
 if TYPE_CHECKING:
@@ -28,7 +29,7 @@ def _request() -> "ExplanationRequest":
     return ExplanationRequest(events=tuple(numbered_events(5)), preference_text=None, bought_titles=())
 
 
-def _event_ids(request: "ExplanationRequest") -> list[str]:
+def _event_ids(request: "ExplanationRequest") -> list[EventId]:
     return [event.event_id for event in request.events]
 
 

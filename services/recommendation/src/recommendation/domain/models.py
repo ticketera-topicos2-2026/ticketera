@@ -16,6 +16,10 @@ from recommendation.domain.exceptions import (
 
 EventId = NewType("EventId", str)
 
+# An embedding: one float per dimension of the model that made it. A tuple, so the entries that hold it stay
+# immutable.
+Vector = tuple[float, ...]
+
 
 @dataclass(frozen=True)
 class Venue:

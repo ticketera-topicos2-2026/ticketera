@@ -85,7 +85,7 @@
   orders per `sub` that can fail or never answer. Every fake records what it receives, so tests can assert that a model
   got no request and inspect its content (SR-06, SR-09). `RecommendationCache` gets no fake: its test double is C's
   adapter with a test clock (design, Ports and Parallel Work). Verify: the tests fail.
-- [ ] 1.5 Implement `application/ports.py` exactly as in the design: the protocols, `SearchCriteria`, `Caller`,
+- [x] 1.5 Implement `application/ports.py` exactly as in the design: the protocols, `SearchCriteria`, `Caller`,
   `IndexEntry`, `ExplanationRequest`, `ResultKey` and the exceptions `CatalogUnavailable`, `ModelUnavailable`,
   `IndexUnavailable` and `OrderHistoryUnavailable`; and the fakes of 1.4 in `infrastructure/fakes/`. Verify: the tests
   of 1.4 pass; `mypy` passes.

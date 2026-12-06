@@ -206,14 +206,14 @@
   their `sales` inventory; and orders of the `CLIENT` test user for some rock concerts, all with fixed idempotency
   keys. Each request asserts its result, accepting the replay answer on a second run. Verify: `tests/api/run.sh seed`
   passes twice in a row, and the second run creates no event, inventory or order.
-- [ ] 3.2 [early] [unit] Write `tests/unit/test_refresh_index.py` with the fakes (red): one refresh indexes 100 listed
+- [x] 3.2 [early] [unit] Write `tests/unit/test_refresh_index.py` with the fakes (red): one refresh indexes 100 listed
   events (Req The index is built at startup - Scenario: First start); a reader that lists 150 events gives 150 entries
   (Scenario: Catalog with several pages, at use case level); a new event is indexed and a changed one embedded again
   with its new data (Req The index is refreshed periodically - Scenarios: New event; Changed event); a refresh without
   changes sends the embedding model no request (Scenario: Unchanged events); the version changes when an event is added
   and stays the same without changes (Req The index has a version - Scenarios: Refresh with changes; Refresh without
   changes); only new and changed events are embedded, in batches of 20. Verify: the tests fail.
-- [ ] 3.3 [early] Implement `RefreshIndex` in `application/` and the invariants of `EventIndex` in `domain/` (one
+- [x] 3.3 [early] Implement `RefreshIndex` in `application/` and the invariants of `EventIndex` in `domain/` (one
   embedding model; the version changes only when an entry is added, changed or no longer listed). Verify: the tests of
   3.2 pass.
 - [ ] 3.4 [early] [unit] Write the failure tests of `RefreshIndex` (red): with the reader failing, the current snapshot

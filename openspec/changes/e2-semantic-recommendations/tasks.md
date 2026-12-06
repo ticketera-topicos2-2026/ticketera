@@ -58,7 +58,7 @@
 
 ## 1. Skeleton, ports, fakes and platform (A, Mon 2026-12-07 to Tue 2026-12-08)
 
-- [ ] 1.1 Create `services/recommendation/` with the reference structure of `sales` (D-33): the packages `domain`,
+- [x] 1.1 Create `services/recommendation/` with the reference structure of `sales` (D-33): the packages `domain`,
   `application`, `infrastructure` and `api`; `pyproject.toml` with FastAPI, Pydantic, `httpx`, Chroma and Uvicorn,
   the development tools of `sales`, `fail_under = 80` and the `import-linter` layer contracts; `uv.lock` generated in
   a container; `bin/lint`; a `Dockerfile` on the base image digest of `sales`, non-root, with `uv sync --frozen` and

@@ -1,0 +1,68 @@
+[project]
+name = "recommendation"
+version = "0.1.0"
+description = "Recommendation service of Ticketera"
+requires-python = ">=3.13,<3.14"
+# Versions shared with sales are pinned to the same value; chromadb is the only new package.
+dependencies = [
+    "fastapi==0.121.1",
+    "pydantic==2.14.3",
+    "uvicorn==0.38.0",
+    "httpx==0.28.1",
+    "chromadb==1.5.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==8.4.2",
+    # The tests of the asynchronous ports run with anyio's pytest plugin (SR-07).
+    "anyio==4.16.0",
+    "ruff==0.14.4",
+    "mypy==1.18.2",
+    "import-linter==2.1",
+    "pyyaml==6.0.2",
+    "pytest-cov==7.1.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py313"
+line-length = 110
+src = ["src", "tests"]
+# Caches stay out of the mounted folder (design, platform/local-environment).
+cache-dir = "/tmp/ruff-cache"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "S", "BLE", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is how pytest checks; test URLs carry throwaway credentials.
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.13"
+mypy_path = "src"
+packages = ["recommendation", "tests"]
+strict = true
+cache_dir = "/tmp/mypy-cache"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+# Tests must not write into the mounted folder (design, platform/local-environment).
+addopts = "-p no:cacheprovider"
+
+# Coverage of the domain and application layers, which D-18 requires to be 80 % or more. "pytest --cov" (the
+# ticketera.test label, run by the quality job) measures it and fails below the minimum.
+[tool.coverage.run]
+source = ["recommendation.domain", "recommendation.application"]
+branch = true
+# Outside the mounted folder, like the other caches (design, platform/local-environment).
+data_file = "/tmp/.coverage"
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Starts the API with reload on source changes (D-33, DS-17). The service has no database, so there are no
+# migrations to apply (SR-03). It agrees with the image's CMD: one worker, the only writer of the index, and no
+# Uvicorn access line, because the request log middleware writes the only line per request (e1-request-log, RL-10).
+# --reload stops the old process before it starts the next one, so there is still a single writer.
+set -e
+exec uvicorn recommendation.api.main:app --app-dir src --host 0.0.0.0 --port 8000 --workers 1 --no-access-log \
+    --reload --reload-dir src

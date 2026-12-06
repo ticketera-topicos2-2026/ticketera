@@ -201,7 +201,7 @@
 
 ## 3. Indexing (B, Mon 2026-12-07 to Wed 2026-12-09)
 
-- [ ] 3.1 [early] [bruno] Write the seed collection `tests/api/seed/` (SR-16): published events of every concept of
+- [x] 3.1 [early] [bruno] Write the seed collection `tests/api/seed/` (SR-16): published events of every concept of
   the `KeywordEmbeddingModel` table, including rock concerts, jazz concerts and classic plays, with fixed dates in 2027;
   their `sales` inventory; and orders of the `CLIENT` test user for some rock concerts, all with fixed idempotency
   keys. Each request asserts its result, accepting the replay answer on a second run. Verify: `tests/api/run.sh seed`

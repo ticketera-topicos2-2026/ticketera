@@ -289,22 +289,40 @@ def test_repeated_reads_do_not_exhaust_connection_pool(db_session: Session) -> N
 def test_postgres_order_repository_list_by_customer_newest_first_and_paginated(
     db_session: Session,
 ) -> None:
-    """Req: A CLIENT lists their own orders & paginated - Scenario: newest first with limit, offset and total."""
+    """Req: A CLIENT lists their own orders & paginated.
+    Scenario: newest first with limit, offset and total.
+    """
     from sales.infrastructure.repositories import PostgresOrderRepository
 
     repo = PostgresOrderRepository(db_session)
-    o_old = Order.create("ord-list-1", "usr-list-a", "evt-1", [Ticket("t1", "ord-list-1", "evt-1", "A-1", "C-1")], Money(1000))
-    o_mid = Order.create("ord-list-2", "usr-list-a", "evt-2", [Ticket("t2", "ord-list-2", "evt-2", "A-2", "C-2")], Money(2000))
-    o_new = Order.create("ord-list-3", "usr-list-a", "evt-3", [Ticket("t3", "ord-list-3", "evt-3", "A-3", "C-3")], Money(3000))
-    o_other = Order.create("ord-list-4", "usr-list-b", "evt-4", [Ticket("t4", "ord-list-4", "evt-4", "A-4", "C-4")], Money(4000))
+    o_old = Order.create(
+        "ord-list-1", "usr-list-a", "evt-1", [Ticket("t1", "ord-list-1", "evt-1", "A-1", "C-1")], Money(1000)
+    )
+    o_mid = Order.create(
+        "ord-list-2", "usr-list-a", "evt-2", [Ticket("t2", "ord-list-2", "evt-2", "A-2", "C-2")], Money(2000)
+    )
+    o_new = Order.create(
+        "ord-list-3", "usr-list-a", "evt-3", [Ticket("t3", "ord-list-3", "evt-3", "A-3", "C-3")], Money(3000)
+    )
+    o_other = Order.create(
+        "ord-list-4", "usr-list-b", "evt-4", [Ticket("t4", "ord-list-4", "evt-4", "A-4", "C-4")], Money(4000)
+    )
     for order in (o_old, o_mid, o_new, o_other):
         repo.save(order)
 
     # Set deterministic created_at timestamps to verify DESC ordering
-    db_session.execute(text("UPDATE orders SET created_at = '2026-12-01T10:00:00Z' WHERE order_id = 'ord-list-1'"))
-    db_session.execute(text("UPDATE orders SET created_at = '2026-12-02T10:00:00Z' WHERE order_id = 'ord-list-2'"))
-    db_session.execute(text("UPDATE orders SET created_at = '2026-12-03T10:00:00Z' WHERE order_id = 'ord-list-3'"))
-    db_session.execute(text("UPDATE orders SET created_at = '2026-12-04T10:00:00Z' WHERE order_id = 'ord-list-4'"))
+    db_session.execute(
+        text("UPDATE orders SET created_at = '2026-12-01T10:00:00Z' WHERE order_id = 'ord-list-1'")
+    )
+    db_session.execute(
+        text("UPDATE orders SET created_at = '2026-12-02T10:00:00Z' WHERE order_id = 'ord-list-2'")
+    )
+    db_session.execute(
+        text("UPDATE orders SET created_at = '2026-12-03T10:00:00Z' WHERE order_id = 'ord-list-3'")
+    )
+    db_session.execute(
+        text("UPDATE orders SET created_at = '2026-12-04T10:00:00Z' WHERE order_id = 'ord-list-4'")
+    )
     db_session.commit()
 
     items_p1, total_p1 = repo.list_by_customer("usr-list-a", limit=2, offset=0)
@@ -317,7 +335,9 @@ def test_postgres_order_repository_list_by_customer_newest_first_and_paginated(
 
 
 def test_postgres_order_repository_two_clients_concurrent_sessions(db_session: Session) -> None:
-    """Req: The order list accepts no user parameter - Scenario: Two CLIENTs at the same time (repository level)."""
+    """Req: The order list accepts no user parameter.
+    Scenario: Two CLIENTs at the same time (repository level).
+    """
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
         pytest.skip("DATABASE_URL not set")
@@ -325,8 +345,16 @@ def test_postgres_order_repository_two_clients_concurrent_sessions(db_session: S
     from sales.infrastructure.repositories import PostgresOrderRepository
 
     repo = PostgresOrderRepository(db_session)
-    repo.save(Order.create("ord-c1", "usr-c1", "evt-1", [Ticket("tc1", "ord-c1", "evt-1", "A-1", "CC1")], Money(1000)))
-    repo.save(Order.create("ord-c2", "usr-c2", "evt-2", [Ticket("tc2", "ord-c2", "evt-2", "A-2", "CC2")], Money(2000)))
+    repo.save(
+        Order.create(
+            "ord-c1", "usr-c1", "evt-1", [Ticket("tc1", "ord-c1", "evt-1", "A-1", "CC1")], Money(1000)
+        )
+    )
+    repo.save(
+        Order.create(
+            "ord-c2", "usr-c2", "evt-2", [Ticket("tc2", "ord-c2", "evt-2", "A-2", "CC2")], Money(2000)
+        )
+    )
     db_session.commit()
 
     engine = create_engine(database_url)
@@ -349,7 +377,9 @@ def test_postgres_order_repository_two_clients_concurrent_sessions(db_session: S
 def test_postgres_order_repository_list_does_not_block_under_purchase_locks(
     db_session: Session,
 ) -> None:
-    """Design (Concurrency and idempotency): GET /orders reads committed orders without blocking purchase locks."""
+    """Design (Concurrency and idempotency):
+    GET /orders reads committed orders without blocking purchase locks.
+    """
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
         pytest.skip("DATABASE_URL not set")
@@ -360,7 +390,13 @@ def test_postgres_order_repository_list_does_not_block_under_purchase_locks(
     inv_repo.save_all([Seat("evt-lock", "L-1", "VIP", Money(10000), SeatStatus.AVAILABLE)])
     order_repo = PostgresOrderRepository(db_session)
     order_repo.save(
-        Order.create("ord-committed", "usr-lock", "evt-lock-prev", [Ticket("tl1", "ord-committed", "evt-lock-prev", "A-1", "CL1")], Money(10000))
+        Order.create(
+            "ord-committed",
+            "usr-lock",
+            "evt-lock-prev",
+            [Ticket("tl1", "ord-committed", "evt-lock-prev", "A-1", "CL1")],
+            Money(10000),
+        )
     )
     db_session.commit()
 
@@ -371,7 +407,13 @@ def test_postgres_order_repository_list_does_not_block_under_purchase_locks(
     with session_factory() as lock_session:
         PostgresInventoryRepository(lock_session).find_by_seats_for_update("evt-lock", ["L-1"])
         PostgresOrderRepository(lock_session).save(
-            Order.create("ord-uncommitted", "usr-lock", "evt-lock", [Ticket("tl2", "ord-uncommitted", "evt-lock", "L-1", "CL2")], Money(10000))
+            Order.create(
+                "ord-uncommitted",
+                "usr-lock",
+                "evt-lock",
+                [Ticket("tl2", "ord-uncommitted", "evt-lock", "L-1", "CL2")],
+                Money(10000),
+            )
         )
 
         # Transaction 2 reads committed orders concurrently without waiting or seeing uncommitted order

@@ -44,3 +44,20 @@ class OrderResponse(BaseModel):
     currency: str = "ARS"
     status: str = "CONFIRMED"
     tickets: list[TicketResponse]
+
+
+class OrderSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: str
+    event_id: str
+    status: str
+    total_amount_centavos: int
+    currency: str
+
+
+class OrderSummaryPage(BaseModel):
+    items: list[OrderSummary]
+    limit: int
+    offset: int
+    total: int

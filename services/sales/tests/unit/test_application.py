@@ -63,9 +63,7 @@ class FakeOrderRepository:
     def find_by_id(self, order_id: str) -> Order | None:
         return self.orders.get(order_id)
 
-    def list_by_customer(
-        self, customer_id: str, limit: int = 20, offset: int = 0
-    ) -> tuple[list[Any], int]:
+    def list_by_customer(self, customer_id: str, limit: int = 20, offset: int = 0) -> tuple[list[Any], int]:
         from sales.application.dtos import OrderSummaryDTO
 
         # Preserve reverse insertion order (newest saved first)

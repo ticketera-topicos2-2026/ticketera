@@ -87,9 +87,7 @@ class InMemoryOrderRepo(OrderRepository):
     def find_by_id(self, order_id: str) -> Order | None:
         return self.orders.get(order_id)
 
-    def list_by_customer(
-        self, customer_id: str, limit: int = 20, offset: int = 0
-    ) -> tuple[list[Any], int]:
+    def list_by_customer(self, customer_id: str, limit: int = 20, offset: int = 0) -> tuple[list[Any], int]:
         from sales.application.dtos import OrderSummaryDTO
 
         customer_orders = [o for o in reversed(list(self.orders.values())) if o.customer_id == customer_id]
@@ -281,7 +279,9 @@ def test_get_order_bola_protection(client: TestClient) -> None:
 
 
 def test_list_orders_client_with_orders_and_without_orders(client: TestClient) -> None:
-    """Req: A CLIENT lists their own orders - Scenarios: CLIENT with orders; CLIENT without orders; Order just created."""
+    """Req: A CLIENT lists their own orders.
+    Scenarios: CLIENT with orders; CLIENT without orders; Order just created.
+    """
     admin_token = _make_jwt("admin-1", ["ADMIN"])
     usr10_token = _make_jwt("usr-10", ["CLIENT"])
     usr_empty_token = _make_jwt("usr-empty", ["CLIENT"])
@@ -331,7 +331,9 @@ def test_list_orders_client_with_orders_and_without_orders(client: TestClient) -
 
 
 def test_list_orders_ignores_user_query_and_header_and_concurrent_clients(client: TestClient) -> None:
-    """Req: The order list accepts no user parameter - Scenarios: Another user in the query string; Two CLIENTs at the same time."""
+    """Req: The order list accepts no user parameter.
+    Scenarios: Another user in the query string; Two CLIENTs at the same time.
+    """
     import concurrent.futures
 
     admin_token = _make_jwt("admin-1", ["ADMIN"])

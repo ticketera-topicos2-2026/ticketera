@@ -89,7 +89,7 @@
   `IndexEntry`, `ExplanationRequest`, `ResultKey` and the exceptions `CatalogUnavailable`, `ModelUnavailable`,
   `IndexUnavailable` and `OrderHistoryUnavailable`; and the fakes of 1.4 in `infrastructure/fakes/`. Verify: the tests
   of 1.4 pass; `mypy` passes.
-- [ ] 1.6 [unit] Write the shared index store suite `tests/contract/test_event_index_store.py` (red), parametrized by a
+- [x] 1.6 [unit] Write the shared index store suite `tests/contract/test_event_index_store.py` (red), parametrized by a
   store factory so group 3 adds Chroma: the first `current` is an empty snapshot; `publish` returns a snapshot with a
   higher version and leaves the earlier snapshot unchanged (SR-05); `most_similar` and `next_upcoming` skip entries no
   longer listed, events started at the criteria's time and excluded ids, honor the limit and order by similarity or by

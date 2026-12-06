@@ -1,5 +1,6 @@
 """RecommendEvents use case (tasks 4.2, 4.4, 4.6, 4.8, 4.10)."""
 
+import asyncio
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
@@ -10,7 +11,9 @@ from recommendation.application.ports import (
     EmbeddingModel,
     EventIndexStore,
     ExplanationRequest,
+    ModelUnavailable,
     OrderHistory,
+    OrderHistoryUnavailable,
     RecommendationCache,
     SearchCriteria,
 )
@@ -86,8 +89,13 @@ class RecommendEvents:
         now = self._clock()
         snapshot = await self._index_store.current()
 
-        raw_bought_ids = await self._order_history.bought_event_ids(caller)
-        unique_bought_ids = list(dict.fromkeys(raw_bought_ids))
+        unique_bought_ids: list[EventId] = []
+        try:
+            async with asyncio.timeout(self._order_history_timeout):
+                raw_bought_ids = await self._order_history.bought_event_ids(caller)
+                unique_bought_ids = list(dict.fromkeys(raw_bought_ids))
+        except (TimeoutError, OrderHistoryUnavailable):
+            unique_bought_ids = []
 
         history_entries = (await snapshot.find(unique_bought_ids))[:MAX_HISTORY_EVENTS]
         criteria = SearchCriteria(
@@ -98,7 +106,11 @@ class RecommendEvents:
 
         pref_vector: Vector | None = None
         if pref is not None:
-            pref_vector = await self._embedding_model.embed_text(pref)
+            try:
+                async with asyncio.timeout(self._embedding_timeout):
+                    pref_vector = await self._embedding_model.embed_text(pref)
+            except (TimeoutError, ModelUnavailable):
+                pref_vector = None
 
         has_history = len(history_entries) > 0
         has_pref = pref_vector is not None
@@ -125,18 +137,22 @@ class RecommendEvents:
         explanations: dict[EventId, str] = {}
         if events and self._chat_model is not None:
             bought_titles = tuple(entry.event.title for entry in history_entries[:MAX_BOUGHT_TITLES])
-            raw_explanations = await self._chat_model.explain(
-                ExplanationRequest(
-                    events=tuple(events),
-                    preference_text=pref,
-                    bought_titles=bought_titles,
-                )
-            )
-            explanations = {
-                event_id: text.strip()
-                for event_id, text in raw_explanations.items()
-                if isinstance(text, str) and 1 <= len(text.strip()) <= MAX_EXPLANATION_LENGTH
-            }
+            try:
+                async with asyncio.timeout(self._chat_timeout):
+                    raw_explanations = await self._chat_model.explain(
+                        ExplanationRequest(
+                            events=tuple(events),
+                            preference_text=pref,
+                            bought_titles=bought_titles,
+                        )
+                    )
+                explanations = {
+                    event_id: text.strip()
+                    for event_id, text in raw_explanations.items()
+                    if isinstance(text, str) and 1 <= len(text.strip()) <= MAX_EXPLANATION_LENGTH
+                }
+            except (TimeoutError, ModelUnavailable):
+                explanations = {}
 
         return RecommendationList(
             basis=basis,

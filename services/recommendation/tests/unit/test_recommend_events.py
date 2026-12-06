@@ -4,11 +4,13 @@ Uses the in-memory EventIndexStore, KeywordEmbeddingModel, FakeOrderHistory, and
 """
 
 from datetime import UTC, datetime, timedelta
+import time
 
 import pytest
 
 from recommendation.application.ports import Caller, IndexEntry
 from recommendation.domain.models import Basis, EventId
+from recommendation.infrastructure.fakes.behavior import FakeBehavior
 from recommendation.infrastructure.fakes.chat import ChatMode, FakeChatModel
 from recommendation.infrastructure.fakes.embedding import KeywordEmbeddingModel
 from recommendation.infrastructure.fakes.index_store import InMemoryEventIndexStore
@@ -494,3 +496,171 @@ async def test_models_receive_no_personal_data_and_chat_gets_up_to_three_bought_
     serialized = repr(req)
     assert "secret-user-sub-999" not in serialized
     assert "secret-jwt-token" not in serialized
+
+
+async def test_degraded_chat_model_error_returns_null_explanations() -> None:
+    """Req: Recommendations work without the chat model - Scenario: Chat model error."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    await _publish_events(store, emb, [(True, catalog_event("evt-1"))])
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(mode=ChatMode.FAIL),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller())
+
+    assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
+    assert result.items[0].explanation is None
+
+
+async def test_degraded_chat_model_timeout_returns_null_explanations() -> None:
+    """Req: Recommendations work without the chat model - Scenario: Chat model timeout."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    await _publish_events(store, emb, [(True, catalog_event("evt-1"))])
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(mode=ChatMode.NEVER_ANSWER),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+        chat_timeout=0.05,
+    )
+    result = await use_case.execute(_caller())
+
+    assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
+    assert result.items[0].explanation is None
+
+
+async def test_degraded_both_models_unavailable_with_orders_uses_history() -> None:
+    """Req: Recommendations work when the preference text cannot be embedded.
+    Scenario: CLIENT with orders while both models are unavailable.
+    """
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    await _publish_events(
+        store,
+        emb,
+        [
+            (False, catalog_event("b-1", title="Rock", event_type="CONCERT")),
+            (True, catalog_event("evt-1", title="Rock 2", event_type="CONCERT")),
+        ],
+    )
+    emb.mode = FakeBehavior.FAIL
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({"usr-1": [EventId("b-1")]}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(mode=ChatMode.FAIL),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller(), preference_text="teatro")
+
+    assert result.basis is Basis.HISTORY
+    assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
+    assert result.items[0].explanation is None
+
+
+async def test_degraded_both_models_unavailable_without_orders_uses_upcoming() -> None:
+    """Req: Recommendations work when the preference text cannot be embedded.
+    Scenario: CLIENT without orders while both models are unavailable.
+    """
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    await _publish_events(store, emb, [(True, catalog_event("evt-1"))])
+    emb.mode = FakeBehavior.FAIL
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}),
+        embedding_model=emb,
+        chat_model=FakeChatModel(mode=ChatMode.FAIL),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller(), preference_text="rock")
+
+    assert result.basis is Basis.UPCOMING
+    assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
+    assert result.items[0].explanation is None
+
+
+async def test_degraded_sales_stopped_with_preference_text() -> None:
+    """Req: Recommendations work without sales - Scenario: Sales stopped, with preference text."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    await _publish_events(store, emb, [(True, catalog_event("evt-1", title="Rock", event_type="CONCERT"))])
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}, mode=FakeBehavior.FAIL),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller(), preference_text="rock")
+
+    assert result.basis is Basis.PREFERENCES
+    assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
+
+
+async def test_degraded_sales_stopped_without_preference_text() -> None:
+    """Req: Recommendations work without sales - Scenario: Sales stopped, without preference text."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    await _publish_events(store, emb, [(True, catalog_event("evt-1"))])
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}, mode=FakeBehavior.FAIL),
+        embedding_model=emb,
+        chat_model=FakeChatModel(),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    result = await use_case.execute(_caller())
+
+    assert result.basis is Basis.UPCOMING
+    assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
+
+
+async def test_nothing_responds_completes_within_ten_seconds_with_production_limits() -> None:
+    """Req: Recommendations are answered within 10 seconds - Scenario: Nothing responds."""
+    from recommendation.application.recommend_events import RecommendEvents
+
+    store = InMemoryEventIndexStore()
+    emb = KeywordEmbeddingModel()
+    await _publish_events(store, emb, [(True, catalog_event("evt-1"))])
+    emb.mode = FakeBehavior.NEVER_ANSWER
+
+    use_case = RecommendEvents(
+        index_store=store,
+        order_history=FakeOrderHistory({}, mode=FakeBehavior.NEVER_ANSWER),
+        embedding_model=emb,
+        chat_model=FakeChatModel(mode=ChatMode.NEVER_ANSWER),
+        clock=lambda: STARTS_AT - timedelta(days=1),
+    )
+    started = time.monotonic()
+    result = await use_case.execute(_caller(), preference_text="rock")
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 10.0
+    assert result.basis is Basis.UPCOMING
+    assert [i.event.event_id for i in result.items] == [EventId("evt-1")]
+    assert result.items[0].explanation is None

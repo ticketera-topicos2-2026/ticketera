@@ -6,7 +6,10 @@ nothing writes to it again, so a request never reads half a refresh. After a swa
 version and the previous one, which requests in progress may still read, and deletes the older ones.
 
 The folder opens on first use, never when the store is created, so a damaged folder makes /health answer 503
-instead of stopping the process; an open that failed is tried again on the next use.
+instead of stopping the process; an open that failed is tried again on the next use. When it opens, the store
+deletes unfinished collections, left by a process stopped during a write, and uses the newest ready collection
+of its own embedding model. It never reads a collection of another model, so embeddings of different models
+are never mixed.
 
 Chroma is synchronous, so every call runs in a worker thread and the event loop keeps serving requests. A
 search asks Chroma for every candidate and applies the agreed order and the limit itself: Chroma orders only
@@ -186,7 +189,17 @@ class ChromaEventIndexStore:
         return client, current
 
     def _open_folder(self) -> tuple[ClientAPI, ChromaIndexSnapshot]:
-        return self._new_client(), ChromaIndexSnapshot(FIRST_VERSION, None)
+        client = self._new_client()
+        newest: _Version | None = None
+        for version in self._versions(client):
+            if not version.ready:
+                client.delete_collection(version.name)
+            elif version.model_id == self._model_id and (newest is None or version.version > newest.version):
+                newest = version
+        if newest is None:
+            return client, ChromaIndexSnapshot(FIRST_VERSION, None)
+        collection = client.get_collection(newest.name, embedding_function=None)
+        return client, ChromaIndexSnapshot(newest.version, collection)
 
     def _new_client(self) -> ClientAPI:
         """A client of the folder, which is created if missing. Chroma opens only a folder it can use: when

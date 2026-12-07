@@ -96,7 +96,7 @@ class ChromaStoreFactory:
         self._path.write_text("not an index")
 
     def close(self) -> None:
-        from chromadb.api.client import SharedSystemClient
+        from chromadb.api.shared_system_client import SharedSystemClient
 
         SharedSystemClient.clear_system_cache()
 

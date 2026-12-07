@@ -241,10 +241,10 @@
   `ModelUnavailable`; its `model_id` names the model and the dimensions (SR-08). Verify: the tests fail.
 - [x] 3.9 [early] Implement the Gemini embedding adapter in `infrastructure/`, with the model name as a constant.
   Verify: the tests of 3.8 pass.
-- [ ] 3.10 [integration] Add a Chroma factory, on a temporary folder, to the suite of 1.6 (red), with Chroma-only tests:
+- [x] 3.10 [integration] Add a Chroma factory, on a temporary folder, to the suite of 1.6 (red), with Chroma-only tests:
   each version is a new collection, marked ready only when it is complete; versions older than the previous one are
   deleted after a swap (SR-03, SR-05). Verify: the Chroma cases fail and the in-memory ones still pass.
-- [ ] 3.11 Implement the Chroma `EventIndexStore` in `infrastructure/`. Verify: the suite of 1.6 passes for both
+- [x] 3.11 Implement the Chroma `EventIndexStore` in `infrastructure/`. Verify: the suite of 1.6 passes for both
   stores.
 - [ ] 3.12 [integration] Write the Chroma restart tests (red): a new store on the same folder uses the newest ready
   collection of its embedding model and deletes unfinished ones; on an emptied folder, a refresh indexes the listed

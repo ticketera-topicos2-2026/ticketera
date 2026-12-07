@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import chromadb
-from chromadb.api.client import SharedSystemClient
+from chromadb.api.shared_system_client import SharedSystemClient
 from chromadb.config import Settings
 
 

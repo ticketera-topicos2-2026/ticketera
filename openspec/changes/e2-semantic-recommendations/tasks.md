@@ -99,7 +99,7 @@
 - [x] 1.7 Implement the in-memory `EventIndexStore` and `IndexSnapshot` in `infrastructure/fakes/`, then push the
   branch on Mon 2026-12-07 so B and C can start their `[early]` tasks. Verify: the suite of 1.6 passes; the branch is
   on GitHub.
-- [ ] 1.8 [unit] Write `tests/acceptance/test_service_access.py` (red), the token-claims tests of `sales` applied to
+- [x] 1.8 [unit] Write `tests/acceptance/test_service_access.py` (red), the token-claims tests of `sales` applied to
   `recommendation`, with a route that requires `ADMIN` defined only in the test module, on the app under test, and
   never in the application's router (Req Services take roles only from the platform roles
   in realm_access.roles - Scenarios: Default roles of the identity service; Role in another claim; Token without realm

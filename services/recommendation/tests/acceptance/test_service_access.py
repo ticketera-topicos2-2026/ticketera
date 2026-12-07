@@ -1,97 +1,35 @@
 """Acceptance tests of the token-claims contract on the recommendation service (change
 e2-semantic-recommendations, task 1.8; spec recommendation/service-access).
 
-The application has no route that requires ADMIN, and no CLIENT route until task 1.15, so `app_under_test`
-adds two routes to the app that `create_app` builds, only in this module and never in the application's
-router: `POST /test-only/admin-operation` requires ADMIN and records every operation it performs, so a test
-can show that a refused request performed none; `GET /test-only/identity` needs only a valid token and answers
-the sub, the platform roles and the correlation id the service took from it, never the Authorization header.
-
-Tokens are unsigned JWTs: the gateway validated them, so the service only decodes the payload (token-claims
-contract of e1-identity-access).
+The app under test and its two test-only routes come from `tests.acceptance.support`; neither route exists in
+the application's router.
 """
 
-import base64
-import json
 import logging
-from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Any
 
 import pytest
-from fastapi import Body, Depends
-from fastapi.testclient import TestClient
 
-from recommendation.api.app import create_app
-from recommendation.api.auth import AuthenticatedUser, authenticated_user, require_role
-from recommendation.application.ports import Caller
+from tests.acceptance.support import (
+    ADMIN_ROUTE,
+    ADMIN_SUB,
+    CLIENT_SUB,
+    CORRELATION_ID,
+    HEADER_SEGMENT,
+    IDENTITY_ROUTE,
+    OTHER_SUB,
+    OWNER_SUB,
+    SENTINEL,
+    app_under_test,
+    bearer,
+    logged_lines,
+    raw_segment,
+    segment,
+    token,
+)
 
-ADMIN_ROUTE = "/test-only/admin-operation"
-IDENTITY_ROUTE = "/test-only/identity"
-
-ADMIN_SUB = "b2e1d3c4-0000-4000-8000-000000000001"
-OWNER_SUB = "b2e1d3c4-0000-4000-8000-000000000002"
-CLIENT_SUB = "b2e1d3c4-0000-4000-8000-000000000003"
-OTHER_SUB = "b2e1d3c4-0000-4000-8000-000000000004"
 LOGGED_SUB = "b2e1d3c4-0000-4000-8000-000000000005"
-
 DEFAULT_ROLES = ("offline_access", "uma_authorization", "default-roles-ticketera")
-CORRELATION_ID = "0123456789abcdef0123456789abcdef"
-# Written by the admin route while it handles a request: the positive control of the log scenario.
-SENTINEL = "test-only-sentinel-7c41"
-
-sentinel_logger = logging.getLogger("tests.acceptance.test_service_access")
-
-
-@dataclass(frozen=True)
-class AppUnderTest:
-    client: TestClient
-    operations: list[Caller]
-
-
-def app_under_test() -> AppUnderTest:
-    """The application's app, from `create_app`, with the two test-only routes added to it."""
-    app = create_app()
-    operations: list[Caller] = []
-
-    @app.post(ADMIN_ROUTE)
-    def admin_operation(
-        caller: Annotated[Caller, Depends(require_role("ADMIN"))],
-        body: Annotated[dict[str, Any] | None, Body()] = None,
-    ) -> dict[str, str]:
-        operations.append(caller)
-        print(f"{SENTINEL} stdout {caller.sub}")
-        sentinel_logger.warning("%s log %s", SENTINEL, caller.sub)
-        return {"performed_by": caller.sub}
-
-    @app.get(IDENTITY_ROUTE)
-    def identity(user: Annotated[AuthenticatedUser, Depends(authenticated_user)]) -> dict[str, Any]:
-        return {
-            "sub": user.caller.sub,
-            "roles": sorted(user.roles),
-            "correlation_id": user.caller.correlation_id,
-        }
-
-    return AppUnderTest(TestClient(app), operations)
-
-
-def _segment(value: Any) -> str:
-    return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=").decode()
-
-
-def _raw_segment(value: bytes) -> str:
-    return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
-
-
-HEADER_SEGMENT = _segment({"alg": "RS256", "typ": "JWT"})
-
-
-def token(sub: str, *roles: str, extra_claims: dict[str, Any] | None = None) -> str:
-    payload: dict[str, Any] = {"sub": sub, "realm_access": {"roles": list(roles)}, **(extra_claims or {})}
-    return f"{HEADER_SEGMENT}.{_segment(payload)}.{_raw_segment(f'signature-of-{sub}'.encode())}"
-
-
-def bearer(sub: str, *roles: str, extra_claims: dict[str, Any] | None = None) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token(sub, *roles, extra_claims=extra_claims)}"}
 
 
 def assert_unauthorized(response: Any) -> None:
@@ -141,7 +79,7 @@ def test_token_without_realm_roles() -> None:
 
     Scenario: Token without realm roles.
     """
-    headers = {"Authorization": f"Bearer {HEADER_SEGMENT}.{_segment({'sub': OWNER_SUB})}.c2ln"}
+    headers = {"Authorization": f"Bearer {HEADER_SEGMENT}.{segment({'sub': OWNER_SUB})}.c2ln"}
 
     response = app_under_test().client.get(IDENTITY_ROUTE, headers=headers)
 
@@ -227,11 +165,11 @@ def test_valid_token_forwarded_by_the_gateway() -> None:
 @pytest.mark.parametrize(
     "authorization",
     [
-        f"Bearer {HEADER_SEGMENT}.{_raw_segment(b'not json')}.c2ln",
-        f"Bearer {HEADER_SEGMENT}.{_segment(['not', 'an', 'object'])}.c2ln",
-        f"Bearer {HEADER_SEGMENT}.{_segment({'realm_access': {'roles': ['ADMIN']}})}.c2ln",
-        f"Bearer {HEADER_SEGMENT}.{_segment({'sub': '', 'realm_access': {'roles': ['ADMIN']}})}.c2ln",
-        f"Bearer {HEADER_SEGMENT}.{_segment({'sub': 7, 'realm_access': {'roles': ['ADMIN']}})}.c2ln",
+        f"Bearer {HEADER_SEGMENT}.{raw_segment(b'not json')}.c2ln",
+        f"Bearer {HEADER_SEGMENT}.{segment(['not', 'an', 'object'])}.c2ln",
+        f"Bearer {HEADER_SEGMENT}.{segment({'realm_access': {'roles': ['ADMIN']}})}.c2ln",
+        f"Bearer {HEADER_SEGMENT}.{segment({'sub': '', 'realm_access': {'roles': ['ADMIN']}})}.c2ln",
+        f"Bearer {HEADER_SEGMENT}.{segment({'sub': 7, 'realm_access': {'roles': ['ADMIN']}})}.c2ln",
         "Bearer x",
         "Bearer ",
         "Basic dXNlcjpwYXNz",
@@ -271,13 +209,14 @@ def test_request_with_a_token_is_logged(
     every log record at DEBUG. The admin route writes a sentinel to both, so the test also proves that the
     capture sees output written while a request is handled; without it, the absence of the token would prove
     nothing while the service has no request log middleware (task 1.11). Both an accepted token and a refused
-    one are sent, so an error path that echoed the token would also be caught. Task 1.10 adds that the request
-    log line of each request exists in that output.
+    one are sent, so an error path that echoed the token would also be caught. The request log line of each
+    request must be in that output too (task 1.10), with the accepted sub and a null user for the refused
+    token.
     """
     caplog.set_level(logging.DEBUG)
     accepted = token(LOGGED_SUB, "ADMIN")
-    refused_payload = _raw_segment(b"refused-payload-marker-9e3f")
-    refused = f"{HEADER_SEGMENT}.{refused_payload}.{_raw_segment(b'refused-signature')}"
+    refused_payload = raw_segment(b"refused-payload-marker-9e3f")
+    refused = f"{HEADER_SEGMENT}.{refused_payload}.{raw_segment(b'refused-signature')}"
     under_test = app_under_test()
 
     accepted_response = under_test.client.post(ADMIN_ROUTE, headers={"Authorization": f"Bearer {accepted}"})
@@ -292,6 +231,10 @@ def test_request_with_a_token_is_logged(
     assert f"{SENTINEL} log {LOGGED_SUB}" in caplog.text
     for secret in (accepted, *accepted.split("."), refused, *refused.split(".")):
         assert secret not in output
+    assert [(line["route"], line["status"], line["user_id"]) for line in logged_lines(out)] == [
+        (ADMIN_ROUTE, 200, LOGGED_SUB),
+        (ADMIN_ROUTE, 401, None),
+    ]
 
 
 def test_token_in_the_query_string() -> None:

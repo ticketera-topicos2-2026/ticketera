@@ -112,7 +112,7 @@
 - [x] 1.9 Implement `api/auth.py` from that of `sales`: it stores the accepted `sub` in `request.state.user_id`
   (RL-06) and builds the `Caller` with the `Authorization` header and the correlation id only when it is well formed
   (RL-03). Verify: the tests of 1.8 pass.
-- [ ] 1.10 [unit] Write `tests/unit/test_request_log.py`, a copy of that of `sales` with
+- [x] 1.10 [unit] Write `tests/unit/test_request_log.py`, a copy of that of `sales` with
   `service_name="recommendation"`, and an acceptance test (red): one line per request with exactly the fixed fields,
   and a request with a preference text writes one line that does not contain the text (Req Recommendation requests are
   logged like those of the other services - Scenario: Request with a preference text; RL-08). Verify: the tests fail.

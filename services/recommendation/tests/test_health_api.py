@@ -12,7 +12,6 @@ event loop, so the test fails with `TimeoutError` instead of hanging.
 import dataclasses
 import time
 import warnings
-from collections.abc import Sequence
 
 import anyio
 import httpx
@@ -21,41 +20,20 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from recommendation.api.app import create_app
-from recommendation.application.ports import EventIndexStore, IndexEntry, IndexSnapshot
-from recommendation.infrastructure.fakes.behavior import FakeBehavior, wait_forever
+from recommendation.application.ports import EventIndexStore
+from recommendation.infrastructure.fakes.behavior import FakeBehavior
 from recommendation.infrastructure.fakes.catalog import FixedCatalogReader
 from recommendation.infrastructure.fakes.chat import ChatMode, FakeChatModel
 from recommendation.infrastructure.fakes.embedding import KeywordEmbeddingModel
 from recommendation.infrastructure.fakes.index_store import InMemoryEventIndexStore
 from recommendation.infrastructure.fakes.order_history import FakeOrderHistory
-from tests.adapters import fake_adapters
+from tests.adapters import SECRET, LeakingIndexStore, NeverAnsweringIndexStore, fake_adapters
 
 HEALTHY_BODY = {"status": "ok", "service": "recommendation", "database": "ok"}
 UNAVAILABLE_BODY = {"status": "unavailable", "service": "recommendation", "database": "unavailable"}
 # The time limits of the spec: a healthy answer within 1 second, an unavailable one within 3 seconds.
 HEALTHY_LIMIT_SECONDS = 1.0
 UNAVAILABLE_LIMIT_SECONDS = 3.0
-SECRET = "token=s3cr3t-7a1f"
-
-
-class NeverAnsweringIndexStore:
-    """An index whose reads never return, as a stuck embedded database would."""
-
-    async def current(self) -> IndexSnapshot:
-        await wait_forever()
-
-    async def publish(self, entries: Sequence[IndexEntry]) -> IndexSnapshot:
-        await wait_forever()
-
-
-class LeakingIndexStore:
-    """An index that raises an unexpected error with internal details in its message."""
-
-    async def current(self) -> IndexSnapshot:
-        raise RuntimeError(f"chroma at /var/lib/recommendation/index failed: {SECRET}")
-
-    async def publish(self, entries: Sequence[IndexEntry]) -> IndexSnapshot:
-        raise RuntimeError(f"chroma at /var/lib/recommendation/index failed: {SECRET}")
 
 
 def app_with_index(store: EventIndexStore) -> FastAPI:

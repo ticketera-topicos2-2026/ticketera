@@ -127,7 +127,7 @@
   requirements (Healthy catalog service; Database stopped; Database available again) keep the health tests of
   `catalog`, `sales` and `payments`; for `recommendation` the database container plays no part, as Scenario: Other
   services and models unavailable shows. Verify: the tests fail.
-- [ ] 1.13 Implement `application/health.py` and `api/health.py`; the index opens on first use, never at startup
+- [x] 1.13 Implement `application/health.py` and `api/health.py`; the index opens on first use, never at startup
   (SR-15). Verify: the tests of 1.12 pass.
 - [ ] 1.14 [unit] Write `services/recommendation/openapi.yaml` exactly as in the design (`/recommendations`,
   `RecommendationList`, `Recommendation`, `GET` and `HEAD /health`), `tests/test_openapi_contract.py` like that of

@@ -21,9 +21,11 @@ from typing import Annotated, Any
 from fastapi import Body, Depends
 from fastapi.testclient import TestClient
 
+from recommendation.api.adapters import ServiceAdapters
 from recommendation.api.app import create_app
 from recommendation.api.auth import AuthenticatedUser, authenticated_user, require_role
 from recommendation.application.ports import Caller
+from tests.adapters import fake_adapters
 
 ADMIN_ROUTE = "/test-only/admin-operation"
 IDENTITY_ROUTE = "/test-only/identity"
@@ -48,9 +50,10 @@ class AppUnderTest:
     operations: list[Caller]
 
 
-def app_under_test() -> AppUnderTest:
-    """The application's app, from `create_app`, with the two test-only routes added to it."""
-    app = create_app()
+def app_under_test(adapters: ServiceAdapters | None = None) -> AppUnderTest:
+    """The application's app, from `create_app` with these adapters or the fakes, and the two test-only routes
+    added to it."""
+    app = create_app(adapters if adapters is not None else fake_adapters())
     operations: list[Caller] = []
 
     @app.post(ADMIN_ROUTE)

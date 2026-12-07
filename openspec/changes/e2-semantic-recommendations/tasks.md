@@ -116,7 +116,7 @@
   `service_name="recommendation"`, and an acceptance test (red): one line per request with exactly the fixed fields,
   and a request with a preference text writes one line that does not contain the text (Req Recommendation requests are
   logged like those of the other services - Scenario: Request with a preference text; RL-08). Verify: the tests fail.
-- [ ] 1.11 Copy `api/request_log.py` and add the middleware to the app. Verify: the tests of 1.10 pass.
+- [x] 1.11 Copy `api/request_log.py` and add the middleware to the app. Verify: the tests of 1.10 pass.
 - [ ] 1.12 [unit] Write `tests/test_health_api.py` (red): with an empty in-memory index, `GET` and `HEAD /health`
   answer `200` with `status` `ok`, `service` `recommendation` and `database` `ok` within 1 second (Req The health
   endpoint reports a healthy service - Scenario: Healthy recommendation service with an empty index); with the

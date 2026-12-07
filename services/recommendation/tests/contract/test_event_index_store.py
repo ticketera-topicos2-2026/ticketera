@@ -2,7 +2,7 @@
 
 The suite never names a concrete store: it takes a StoreFactory, which creates a store in a folder of its own
 and knows how to make that store unavailable. Task 1.7 runs it against the in-memory store; task 3.10 adds the
-Chroma store with one more parameter of `store_factory`, and every test then runs for both.
+Chroma store with one more parameter of `store_factory`, and every test runs for both.
 
 The contract it fixes:
 - Every publication has a version strictly higher than the one before; the first, empty snapshot can have any.
@@ -19,7 +19,7 @@ The contract it fixes:
 """
 
 import math
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Protocol
@@ -59,6 +59,8 @@ class StoreFactory(Protocol):
 
     def make_unavailable(self, store: EventIndexStore) -> None: ...
 
+    def close(self) -> None: ...
+
 
 class InMemoryStoreFactory:
     """The in-memory store of task 1.7. It needs no folder; it fails when its mode is FAIL."""
@@ -74,16 +76,46 @@ class InMemoryStoreFactory:
         assert isinstance(store, InMemoryEventIndexStore)
         store.mode = FakeBehavior.FAIL
 
+    def close(self) -> None:
+        pass
+
+
+class ChromaStoreFactory:
+    """The Chroma store of task 3.11, in a temporary folder, never the volume (design, Index Refresh). It is
+    made unavailable by putting a file where its folder should be, so Chroma cannot open it."""
+
+    def __init__(self, folder: Path) -> None:
+        self._path = folder / "index"
+
+    def create(self) -> EventIndexStore:
+        from recommendation.infrastructure.chroma_index_store import ChromaEventIndexStore
+
+        return ChromaEventIndexStore(path=self._path, model_id="keyword@3")
+
+    def make_unavailable(self, store: EventIndexStore) -> None:
+        self._path.write_text("not an index")
+
+    def close(self) -> None:
+        from chromadb.api.client import SharedSystemClient
+
+        SharedSystemClient.clear_system_cache()
+
 
 def _in_memory(folder: Path) -> StoreFactory:
     return InMemoryStoreFactory()
 
 
-@pytest.fixture(params=[pytest.param(_in_memory, id="memory")])
-def store_factory(request: pytest.FixtureRequest, tmp_path: Path) -> StoreFactory:
+def _chroma(folder: Path) -> StoreFactory:
+    return ChromaStoreFactory(folder)
+
+
+@pytest.fixture(params=[pytest.param(_in_memory, id="memory"), pytest.param(_chroma, id="chroma")])
+def store_factory(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[StoreFactory]:
     """One factory per store; each gets an empty folder of its own, which only a persistent store uses."""
     make_factory: Callable[[Path], StoreFactory] = request.param
-    return make_factory(tmp_path)
+    factory = make_factory(tmp_path)
+    yield factory
+    factory.close()
 
 
 def _entry(

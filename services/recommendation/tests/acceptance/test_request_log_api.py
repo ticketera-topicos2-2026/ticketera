@@ -141,21 +141,21 @@ def test_request_with_a_preference_text(
 ) -> None:
     """Req: Recommendation requests are logged like those of the other services.
 
-    Scenario: Request with a preference text (RL-08: the query string is never logged).
-
-    `GET /recommendations` arrives with task 1.15, so until then the request matches no route. Task 1.14 adds
-    that the line has the route `/recommendations`, the status 200 and the CLIENT's sub as `user_id`.
+    Scenario: Request with a preference text (RL-08: the query string is never logged). The line names the
+    route and the CLIENT's sub, never the text.
     """
     caplog.set_level(logging.DEBUG)
 
-    app_under_test().client.get(
+    response = app_under_test().client.get(
         "/recommendations", params={"preference_text": PREFERENCE_TEXT}, headers=bearer(CLIENT_SUB, "CLIENT")
     )
 
     out, err = capfd.readouterr()
     output = "\n".join([out, err, *service_records(caplog)])
     line = only_line(out)
+    assert response.status_code == 200
     assert set(line) == FIELDS
     assert (line["service"], line["method"]) == ("recommendation", "GET")
+    assert (line["route"], line["status"], line["user_id"]) == ("/recommendations", 200, CLIENT_SUB)
     assert PREFERENCE_MARKER not in output
     assert "preference_text" not in output

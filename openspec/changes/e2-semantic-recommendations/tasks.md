@@ -129,7 +129,7 @@
   services and models unavailable shows. Verify: the tests fail.
 - [x] 1.13 Implement `application/health.py` and `api/health.py`; the index opens on first use, never at startup
   (SR-15). Verify: the tests of 1.12 pass.
-- [ ] 1.14 [unit] Write `services/recommendation/openapi.yaml` exactly as in the design (`/recommendations`,
+- [x] 1.14 [unit] Write `services/recommendation/openapi.yaml` exactly as in the design (`/recommendations`,
   `RecommendationList`, `Recommendation`, `GET` and `HEAD /health`), `tests/test_openapi_contract.py` like that of
   `sales` (D-24), and `tests/acceptance/test_recommendations_api.py` with the app wired to fakes (red): an empty index
   gives `200` with an empty list (Req A CLIENT gets a short list of recommended events - Scenario: Empty index); the

@@ -8,20 +8,22 @@ nothing. The app comes from `tests.acceptance.support.app_under_test`, with thes
 
 import asyncio
 import dataclasses
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+import pytest
 
-from recommendation.application.ports import IndexEntry
+from recommendation.application.ports import EventIndexStore, IndexEntry, IndexSnapshot, IndexUnavailable
 from recommendation.infrastructure.fakes.behavior import FakeBehavior
 from recommendation.infrastructure.fakes.chat import FakeChatModel
 from recommendation.infrastructure.fakes.embedding import KeywordEmbeddingModel
 from recommendation.infrastructure.fakes.index_store import InMemoryEventIndexStore
 from recommendation.infrastructure.fakes.order_history import FakeOrderHistory
 from tests.acceptance.support import ADMIN_SUB, CLIENT_SUB, OWNER_SUB, app_under_test, bearer
-from tests.adapters import fake_adapters
+from tests.adapters import SECRET, LeakingIndexStore, fake_adapters
 from tests.builders import catalog_event
 
 ROUTE = "/recommendations"
@@ -32,11 +34,21 @@ NO_KEYWORD_VECTOR = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
 RECOMMENDATION_FIELDS = {"event_id", "title", "type", "starts_at", "venue", "explanation"}
 
 
+class UnavailableIndexStore:
+    """An index that reports itself unavailable with internal details in the message."""
+
+    async def current(self) -> IndexSnapshot:
+        raise IndexUnavailable(f"chroma at /var/lib/recommendation/index is unreadable: {SECRET}")
+
+    async def publish(self, entries: Sequence[IndexEntry]) -> IndexSnapshot:
+        raise IndexUnavailable(f"chroma at /var/lib/recommendation/index is unreadable: {SECRET}")
+
+
 @dataclass(frozen=True)
 class WiredFakes:
     """The fakes of the app under test that a test inspects."""
 
-    index_store: InMemoryEventIndexStore
+    index_store: EventIndexStore
     order_history: FakeOrderHistory
     embedding_model: KeywordEmbeddingModel
     chat_model: FakeChatModel
@@ -55,7 +67,7 @@ class WiredFakes:
         return self.embedding_model.requests, self.chat_model.requests
 
 
-def wired_fakes(index_store: InMemoryEventIndexStore | None = None) -> WiredFakes:
+def wired_fakes(index_store: EventIndexStore | None = None) -> WiredFakes:
     """An empty index unless another store is given, no orders, and both models in their default mode."""
     return WiredFakes(
         index_store=index_store if index_store is not None else InMemoryEventIndexStore(),
@@ -160,6 +172,19 @@ def test_text_over_the_limit() -> None:
     assert fakes.model_requests() == ([], [])
 
 
+def test_blank_text() -> None:
+    """Req: The preference text has at most 200 characters. Scenario: Blank text, at API level (task 4.1
+    covers it at use case level): the route takes a text made only of spaces as not sent, so the CLIENT
+    without orders gets the next events and no model receives a request."""
+    fakes = wired_fakes()
+
+    response = fakes.get(client_headers(), params={"preference_text": "   "})
+
+    assert response.status_code == 200
+    assert response.json()["basis"] == "UPCOMING"
+    assert fakes.model_requests() == ([], [])
+
+
 def test_index_that_cannot_be_read() -> None:
     """Design, API Contracts: `503` when the index cannot be read (no spec scenario covers it; without this
     test an unreadable index would answer 500, against the contract)."""
@@ -168,3 +193,22 @@ def test_index_that_cannot_be_read() -> None:
     response = fakes.get(client_headers())
 
     assert response.status_code == 503
+
+
+def test_unreadable_index_reveals_no_internal_details() -> None:
+    """Design, API Contracts: `503` when the index cannot be read, with a body that never carries the message
+    of the index error (design, STRIDE: Information disclosure)."""
+    response = wired_fakes(UnavailableIndexStore()).get(client_headers())
+
+    assert response.status_code == 503
+    assert SECRET not in response.text
+    assert "/var/lib/recommendation" not in response.text
+
+
+def test_only_an_unavailable_index_answers_503() -> None:
+    """Design, API Contracts: only IndexUnavailable becomes `503`; any other error of the index is unexpected
+    and is not hidden behind it (the test client raises it instead of answering)."""
+    fakes = wired_fakes(LeakingIndexStore())
+
+    with pytest.raises(RuntimeError):
+        fakes.get(client_headers())

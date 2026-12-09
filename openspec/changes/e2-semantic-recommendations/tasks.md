@@ -137,7 +137,7 @@
   recommendations - Scenarios: CLIENT; EVENT_OWNER; ADMIN; No token); 200 characters gives `200`, and 201 gives `422`
   naming `preference_text` while no model fake receives a request (Req The preference text has at most 200
   characters - Scenarios: Text at the limit; Text over the limit). Verify: the tests fail.
-- [ ] 1.15 Implement the route `GET /recommendations` with the design's schemas, a `RecommendEvents` that returns the
+- [x] 1.15 Implement the route `GET /recommendations` with the design's schemas, a `RecommendEvents` that returns the
   next upcoming events of the current snapshot (the minimum for 1.14; C completes it in group 4) and the composition
   root that wires the fakes. Verify: the tests of 1.14 and the contract test pass; coverage of the service is at least
   80 %.

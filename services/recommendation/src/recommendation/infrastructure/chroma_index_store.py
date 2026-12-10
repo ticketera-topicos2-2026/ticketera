@@ -153,18 +153,15 @@ class ChromaEventIndexStore:
         self._name_prefix = f"{COLLECTION_PREFIX}-{model_key}-"
         self._client: ClientAPI | None = None
         self._current: ChromaIndexSnapshot | None = None
+        self._opening: asyncio.Task[tuple[ClientAPI, ChromaIndexSnapshot]] | None = None
         self._lock = asyncio.Lock()
 
     def __repr__(self) -> str:
         return f"ChromaEventIndexStore(path={str(self._path)!r}, model_id={self._model_id!r})"
 
     async def current(self) -> ChromaIndexSnapshot:
-        current = self._current
-        if current is not None:
-            return current
-        async with self._lock:
-            _, current = await self._open()
-            return current
+        _, current = await self._open()
+        return current
 
     async def publish(self, entries: Sequence[IndexEntry]) -> ChromaIndexSnapshot:
         written = tuple(entries)
@@ -180,13 +177,30 @@ class ChromaEventIndexStore:
             return self._current
 
     async def _open(self) -> tuple[ClientAPI, ChromaIndexSnapshot]:
-        """The client and the current snapshot, opening the folder if it is not open yet. Called with the
-        lock held."""
+        """The client and the current snapshot, opening the folder if it is not open yet.
+
+        The open runs in a task of its own that every caller shares, so a caller that gives up, such as
+        /health after 2 seconds, does not cancel it: the open goes on, and the next caller uses it instead of
+        opening the folder again (SR-07, SR-15). An open that failed is forgotten, so the next caller tries
+        again."""
         if self._client is not None and self._current is not None:
             return self._client, self._current
-        client, current = await _run(self._open_folder)
-        self._client, self._current = client, current
-        return client, current
+        if self._opening is None:
+            self._opening = asyncio.create_task(_run(self._open_folder))
+            self._opening.add_done_callback(self._opened)
+        client, current = await asyncio.shield(self._opening)
+        if self._client is None or self._current is None:
+            self._client, self._current = client, current
+            return client, current
+        return self._client, self._current
+
+    def _opened(self, opening: asyncio.Task[tuple[ClientAPI, ChromaIndexSnapshot]]) -> None:
+        """Keeps what an open gave, even when every caller gave up on it, and forgets the open."""
+        self._opening = None
+        if opening.cancelled() or opening.exception() is not None:
+            return
+        if self._client is None or self._current is None:
+            self._client, self._current = opening.result()
 
     def _open_folder(self) -> tuple[ClientAPI, ChromaIndexSnapshot]:
         client = self._new_client()

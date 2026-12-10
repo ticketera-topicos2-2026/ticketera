@@ -22,7 +22,8 @@
 # Change project-bootstrap, task group 2 (design: platform/continuous-integration, platform/api-gateway), and the
 # CORS checks of task 3.6. The correlation id and gateway access log checks of e1-request-log are in
 # tests/smoke/request-log-checks.sh; the identity checks of change e1-identity-access are in
-# tests/smoke/identity-checks.sh, sourced below (IA-17).
+# tests/smoke/identity-checks.sh, sourced below (IA-17); the checks of the recommendation service (change
+# e2-semantic-recommendations, task 1.16) are in tests/smoke/recommendation-checks.sh.
 
 set -uo pipefail
 
@@ -701,6 +702,9 @@ source tests/smoke/log-collection-checks.sh
 # The identity checks of change e1-identity-access (IA-17), which use the helpers above.
 # shellcheck source=tests/smoke/identity-checks.sh
 source tests/smoke/identity-checks.sh
+# The checks of the recommendation service (change e2-semantic-recommendations), which use the identity helpers.
+# shellcheck source=tests/smoke/recommendation-checks.sh
+source tests/smoke/recommendation-checks.sh
 
 main() {
   parse_arguments "$@"
@@ -750,6 +754,7 @@ main() {
   check_correlation_ids
   check_gateway_access_log
   check_service_request_logs
+  check_recommendation
   check_log_collection
   run_identity_checks
   # Last: it stops and starts the log collection containers.

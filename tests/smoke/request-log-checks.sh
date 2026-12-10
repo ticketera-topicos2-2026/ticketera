@@ -18,8 +18,8 @@ readonly UNAVAILABLE_PATH="/smoke-test/unavailable/"
 readonly ACCESS_CHECK_PATH="/api/sales/example"
 readonly GATEWAY_LOG_SCHEMA="tests/platform/gateway-log.schema.json"
 readonly SERVICE_LOG_SCHEMA="tests/platform/request-log.schema.json"
-# Backend services that write the request log (task groups 2 and 3).
-readonly REQUEST_LOG_SERVICES="catalog payments sales"
+# Backend services that write the request log (task groups 2 and 3; recommendation, e2-semantic-recommendations).
+readonly REQUEST_LOG_SERVICES="catalog payments recommendation sales"
 # A Uvicorn access line: client address, then the quoted request line and the status code.
 readonly UVICORN_ACCESS_LINE='"[A-Z]+ [^"]* HTTP/[0-9.]+" [0-9]{3}'
 

@@ -141,7 +141,7 @@
   next upcoming events of the current snapshot (the minimum for 1.14; C completes it in group 4) and the composition
   root that wires the fakes. Verify: the tests of 1.14 and the contract test pass; coverage of the service is at least
   80 %.
-- [ ] 1.16 [integration] Write the platform checks (red): an example line with `service` `recommendation` passes the
+- [x] 1.16 [integration] Write the platform checks (red): an example line with `service` `recommendation` passes the
   `unittest` of `tests/platform/request-log.schema.json`; `recommendation` joins `REQUEST_LOG_SERVICES` in
   `tests/smoke/request-log-checks.sh` and the service list of `log-collection-checks.sh`; a new
   `tests/smoke/recommendation-checks.sh`, sourced by `smoke-test.sh`, checks that `GET /api/recommendation/health`

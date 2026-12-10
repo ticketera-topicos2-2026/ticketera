@@ -116,7 +116,8 @@ class ServiceLineTest(unittest.TestCase):
         self.assertIn(field, result.stdout)
 
     def test_valid_lines_of_every_service_pass(self) -> None:
-        lines = [with_changes(SERVICE_LINE, service=service) for service in ("catalog", "sales", "payments")]
+        services = ("catalog", "sales", "payments", "recommendation")
+        lines = [with_changes(SERVICE_LINE, service=service) for service in services]
         result = run_check(SERVICE_SCHEMA, *lines)
         self.assertEqual(result.returncode, EXIT_ALL_LINES_PASS, result.stdout + result.stderr)
 

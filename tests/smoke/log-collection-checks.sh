@@ -163,7 +163,7 @@ check_collection_is_optional() {
     fail "$check" "docker compose stop failed: $(compose_error stop "${services[@]}")"
     return
   fi
-  for service in catalog sales payments; do
+  for service in catalog sales payments recommendation; do
     http_get "http://localhost:${gateway_port}/api/${service}/health"
     [[ $STATUS == 200 ]] || failures+=("/api/${service}/health $(last_response)")
   done

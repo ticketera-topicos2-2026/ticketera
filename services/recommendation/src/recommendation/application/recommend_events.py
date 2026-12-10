@@ -87,8 +87,14 @@ class RecommendEvents:
         self._embedding_timeout = embedding_timeout
         self._chat_timeout = chat_timeout
 
-    async def execute(self, caller: Caller, preference_text: str | None = None) -> RecommendationList:
-        pref = PreferenceText.parse(preference_text)
+    async def execute(
+        self, caller: Caller, preference_text: PreferenceText | str | None = None
+    ) -> RecommendationList:
+        pref = (
+            preference_text
+            if isinstance(preference_text, PreferenceText)
+            else PreferenceText.parse(preference_text)
+        )
         now = self._clock()
         snapshot = await self._index_store.current()
 

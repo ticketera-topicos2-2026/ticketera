@@ -272,7 +272,7 @@
   within 2 minutes; coverage stays at 80 % or more.
 ## 4. Recommending (C, Wed 2026-12-09 to Thu 2026-12-10)
 
-- [ ] 4.1 [early] [unit] Write `tests/unit/test_recommend_events.py` with the in-memory index, `KeywordEmbeddingModel`,
+- [x] 4.1 [early] [unit] Write `tests/unit/test_recommend_events.py` with the in-memory index, `KeywordEmbeddingModel`,
   the order history and chat fakes (red) (Req A CLIENT gets a short list of recommended events - Scenarios: More than
   5 candidates; Fewer than 5 candidates. Req Recommendations are similar to the purchase history and the preference
   text - Scenarios: History only; Preference text only; History and preference text. Req Without history or preference
@@ -281,56 +281,56 @@
   only as history - Scenario: Past event in the history). History is the average vector of the last 10 bought events
   found in the index, and with a preference text the results of both searches alternate (SR-10). Verify: the tests
   fail.
-- [ ] 4.2 [early] Implement the basis selection, the searches and the alternation in `RecommendEvents`. Verify: the
+- [x] 4.2 [early] Implement the basis selection, the searches and the alternation in `RecommendEvents`. Verify: the
   tests of 4.1 pass.
-- [ ] 4.3 [early] [unit] Write the exclusion tests (red): with the test clock past the start of an indexed event and no
+- [x] 4.3 [early] [unit] Write the exclusion tests (red): with the test clock past the start of an indexed event and no
   refresh since, the event is not returned (Req Past and already bought events are never recommended - Scenario: Event
   that started after the last refresh); an event in the `CLIENT`'s orders is not returned (Scenario: Event already
   bought). Verify: the tests fail.
-- [ ] 4.4 [early] Implement the exclusions through `SearchCriteria`. Verify: the tests of 4.3 pass.
-- [ ] 4.5 [early] [unit] Write the explanation tests (red) (Req The chat model only explains retrieved events -
+- [x] 4.4 [early] Implement the exclusions through `SearchCriteria`. Verify: the tests of 4.3 pass.
+- [x] 4.5 [early] [unit] Write the explanation tests (red) (Req The chat model only explains retrieved events -
   Scenarios: Invented event; Event without an explanation; Instructions hidden in an event description. Req Models
   receive no personal data - Scenario: Request content sent to the models: no request recorded by the chat or the
   embedding fake contains the `sub`, an order identifier, a ticket code or the token). An explanation of more than 300
   characters is discarded, and the chat model receives the retrieved events, the preference text and the titles of at
   most 3 bought events (SR-11). Verify: the tests fail.
-- [ ] 4.6 [early] Implement the explanation request and the filtering of the answer. Verify: the tests of 4.5 pass.
-- [ ] 4.7 [early] [unit] Write the degraded mode tests, with short time limits injected (red) (Req Recommendations work
+- [x] 4.6 [early] Implement the explanation request and the filtering of the answer. Verify: the tests of 4.5 pass.
+- [x] 4.7 [early] [unit] Write the degraded mode tests, with short time limits injected (red) (Req Recommendations work
   without the chat model - Scenarios: Chat model error; Chat model timeout. Req Recommendations work when the
   preference text cannot be embedded - Scenarios: CLIENT with orders while both models are unavailable; CLIENT without
   orders while both models are unavailable. Req Recommendations work without sales - Scenarios: Sales stopped, with
   preference text; Sales stopped, without preference text). One more test uses the production limits, with the order
   history and both model fakes never answering, and asserts a result in less than 10 seconds (Req Recommendations are
   answered within 10 seconds - Scenario: Nothing responds). Verify: the tests fail.
-- [ ] 4.8 [early] Implement the time limits of the design with `asyncio.timeout`, without retries (SR-07). Verify: the
+- [x] 4.8 [early] Implement the time limits of the design with `asyncio.timeout`, without retries (SR-07). Verify: the
   tests of 4.7 pass.
-- [ ] 4.9 [early] [unit] Write the cache tests with a test clock (red) (Req Repeated requests reuse the cached result -
+- [x] 4.9 [early] [unit] Write the cache tests with a test clock (red) (Req Repeated requests reuse the cached result -
   Scenarios: Cache hit; New index version; Expired result; Two CLIENTs at the same time. Req Past and already bought
   events are never recommended - Scenario: Event bought after a cached result. Req Recommendations work without the
   chat model - Scenario: Chat model available again. Req Recommendations work when the preference text cannot be
   embedded - Scenario: Embedding already cached). Also: no result is stored when `sales` or the embedding failed; a
   cached result with an event that has started is discarded; keys, TTLs (30 minutes and 24 hours) and sizes (1000 and
   500 entries, least recently used out first) follow the design's cache table (SR-12). Verify: the tests fail.
-- [ ] 4.10 [early] Implement the `RecommendationCache` adapter in `infrastructure/` and use it in `RecommendEvents`.
+- [x] 4.10 [early] Implement the `RecommendationCache` adapter in `infrastructure/` and use it in `RecommendEvents`.
   Verify: the tests of 4.9 pass.
-- [ ] 4.11 [early] [unit] Write the `sales` order history adapter tests with a simulated transport (red): it reads
+- [x] 4.11 [early] [unit] Write the `sales` order history adapter tests with a simulated transport (red): it reads
   `GET http://sales:8000/orders` with `limit=100` until `total` and returns the event ids newest first; it sends the
   caller's `Authorization` header unchanged and the same `X-Correlation-ID` (Req Calls to other services carry the
   correlation id - Scenario: Request followed into sales, at adapter level; SR-01, SR-02), and no correlation header
   when the request had none; an error status, a connection error or a timeout raise `OrderHistoryUnavailable`; it
   follows no redirect and ignores proxy variables. Verify: the tests fail.
-- [ ] 4.12 [early] Implement the order history adapter in `infrastructure/`. Verify: the tests of 4.11 pass.
-- [ ] 4.13 [early] [unit] Write the Gemini chat adapter tests with a simulated transport (red): model
+- [x] 4.12 [early] Implement the order history adapter in `infrastructure/`. Verify: the tests of 4.11 pass.
+- [x] 4.13 [early] [unit] Write the Gemini chat adapter tests with a simulated transport (red): model
   `gemini-3.5-flash-lite`, asked for JSON that maps event ids to one sentence in Spanish; the key only in a header; a
   body with only event data, the preference text and bought titles (Req Models receive no personal data - Scenario:
   Request content sent to the models, chat side); an error status, a timeout or a malformed answer raise
   `ModelUnavailable`, and values that are not strings are dropped (SR-08). Verify: the tests fail.
-- [ ] 4.14 [early] Implement the Gemini chat adapter in `infrastructure/`, with the model name as a constant. Verify:
+- [x] 4.14 [early] Implement the Gemini chat adapter in `infrastructure/`, with the model name as a constant. Verify:
   the tests of 4.13 pass.
-- [ ] 4.15 [unit] Write the composition tests (red): without `GEMINI_API_KEY` the app uses `FakeChatModel` explaining
+- [x] 4.15 [unit] Write the composition tests (red): without `GEMINI_API_KEY` the app uses `FakeChatModel` explaining
   every event, and with it the Gemini chat adapter; the route passes the `Caller` from 1.9 to `RecommendEvents`, which
   uses the `sales` adapter and the cache. Verify: the tests fail.
-- [ ] 4.16 Wire `RecommendEvents`, the order history adapter, the chat model and the cache into the composition root.
+- [x] 4.16 Wire `RecommendEvents`, the order history adapter, the chat model and the cache into the composition root.
   Verify: the tests of 4.15 pass; after `tests/api/run.sh seed`, the `CLIENT` test user gets `basis` `HISTORY` through
   the gateway; the smoke test passes; coverage stays at 80 % or more.
 ## 5. Integration (A, Fri 2026-12-11)

@@ -4,8 +4,10 @@ import httpx
 
 from recommendation.application.ports import Caller, OrderHistoryUnavailable
 from recommendation.domain.models import EventId
+from recommendation.infrastructure.http import new_http_client
 
 PAGE_LIMIT = 100
+TIMEOUT_SECONDS = 5.0
 
 
 class SalesOrderHistory:
@@ -15,17 +17,18 @@ class SalesOrderHistory:
         self,
         base_url: str = "http://sales:8000",
         *,
+        timeout: float = TIMEOUT_SECONDS,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
+        self._timeout = timeout
         self._transport = transport
 
     def build_client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(
+        return new_http_client(
             base_url=self._base_url,
+            timeout=self._timeout,
             transport=self._transport,
-            follow_redirects=False,
-            trust_env=False,
         )
 
     async def bought_event_ids(self, caller: Caller) -> list[EventId]:

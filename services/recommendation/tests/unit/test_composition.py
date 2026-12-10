@@ -3,8 +3,8 @@
 import dataclasses
 from datetime import UTC, datetime
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from recommendation.api.app import create_app
 from recommendation.application.ports import IndexEntry
@@ -27,8 +27,8 @@ def test_build_adapters_uses_fake_chat_model_without_gemini_key() -> None:
     """Task 4.15: Without GEMINI_API_KEY the app uses FakeChatModel explaining every event (SR-09)."""
     from recommendation.api.main import build_adapters
 
-    adapters_missing = build_adapters({})
-    adapters_empty = build_adapters({"GEMINI_API_KEY": "   "})
+    adapters_missing = build_adapters(environ={})
+    adapters_empty = build_adapters(environ={"GEMINI_API_KEY": "   "})
 
     assert isinstance(adapters_missing.chat_model, FakeChatModel)
     assert adapters_missing.chat_model.mode is ChatMode.EXPLAIN_ALL
@@ -43,7 +43,7 @@ def test_build_adapters_uses_gemini_chat_model_with_gemini_key() -> None:
     """Task 4.15: With GEMINI_API_KEY the app uses GeminiChatModel (SR-09)."""
     from recommendation.api.main import build_adapters
 
-    adapters = build_adapters({"GEMINI_API_KEY": "secret-api-key"})
+    adapters = build_adapters(environ={"GEMINI_API_KEY": "secret-api-key"})
 
     assert isinstance(adapters.chat_model, GeminiChatModel)
     assert isinstance(adapters.order_history, SalesOrderHistory)

@@ -7,9 +7,11 @@ import httpx
 
 from recommendation.application.ports import ExplanationRequest, ModelUnavailable
 from recommendation.domain.models import EventId
+from recommendation.infrastructure.http import new_http_client
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+TIMEOUT_SECONDS = 5.0
 
 
 class GeminiChatModel:
@@ -20,10 +22,12 @@ class GeminiChatModel:
         api_key: str,
         *,
         base_url: str = DEFAULT_BASE_URL,
+        timeout: float = TIMEOUT_SECONDS,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
+        self._timeout = timeout
         self._transport = transport
 
     async def explain(self, request: ExplanationRequest) -> dict[EventId, str]:
@@ -37,11 +41,10 @@ class GeminiChatModel:
         }
 
         try:
-            async with httpx.AsyncClient(
+            async with new_http_client(
                 base_url=self._base_url,
+                timeout=self._timeout,
                 transport=self._transport,
-                follow_redirects=False,
-                trust_env=False,
             ) as client:
                 response = await client.post(
                     f"/models/{MODEL_NAME}:generateContent",

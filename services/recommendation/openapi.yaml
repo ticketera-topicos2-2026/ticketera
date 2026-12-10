@@ -1,0 +1,74 @@
+openapi: 3.1.0
+info:
+  title: Recommendation Service
+  version: 0.1.0
+  description: >-
+    Recommendation bounded context: up to 5 upcoming events recommended to a CLIENT from their purchase history
+    and an optional preference text (change e2-semantic-recommendations). The gateway publishes it under
+    /api/recommendation and validates the bearer token; the service only decodes its payload.
+paths:
+  /health:
+    get:
+      operationId: health_health_get
+      summary: Service health
+      responses:
+        '200': {description: The service is up and its embedded index can be read.}
+        '503': {description: The embedded index cannot be read.}
+    head:
+      operationId: health_health_head
+      summary: Service health, headers only
+      responses:
+        '200': {description: The service is up and its embedded index can be read.}
+        '503': {description: The embedded index cannot be read.}
+  /recommendations:
+    get:
+      operationId: get_recommendations
+      summary: Upcoming events recommended to the CLIENT of the token
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: preference_text
+          in: query
+          required: false
+          description: What the CLIENT likes; a text made only of spaces counts as not sent. It is never logged (RL-08).
+          schema: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: Up to 5 recommended events and what the list is based on.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecommendationList'}
+        '401': {description: No valid bearer token.}
+        '403': {description: The user is not a CLIENT.}
+        '422': {description: The preference text is too long.}
+        '503': {description: The index cannot be read.}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Perimeter JWT forwarded by the NGINX gateway with validated sub and realm_access.roles claims.
+  schemas:
+    RecommendationList:
+      type: object
+      required: [basis, items]
+      properties:
+        basis: {type: string, enum: [HISTORY, PREFERENCES, HISTORY_AND_PREFERENCES, UPCOMING]}
+        items:
+          type: array
+          maxItems: 5
+          items: {$ref: '#/components/schemas/Recommendation'}
+    Recommendation:
+      type: object
+      required: [event_id, title, type, starts_at, venue, explanation]
+      properties:
+        event_id: {type: string}
+        title: {type: string}
+        type: {type: string}
+        starts_at: {type: string, format: date-time}
+        venue:
+          type: object
+          required: [name, city]
+          properties: {name: {type: string}, city: {type: string}}
+        explanation: {type: [string, 'null']}

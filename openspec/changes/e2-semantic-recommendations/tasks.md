@@ -58,7 +58,7 @@
 
 ## 1. Skeleton, ports, fakes and platform (A, Mon 2026-12-07 to Tue 2026-12-08)
 
-- [ ] 1.1 Create `services/recommendation/` with the reference structure of `sales` (D-33): the packages `domain`,
+- [x] 1.1 Create `services/recommendation/` with the reference structure of `sales` (D-33): the packages `domain`,
   `application`, `infrastructure` and `api`; `pyproject.toml` with FastAPI, Pydantic, `httpx`, Chroma and Uvicorn,
   the development tools of `sales`, `fail_under = 80` and the `import-linter` layer contracts; `uv.lock` generated in
   a container; `bin/lint`; a `Dockerfile` on the base image digest of `sales`, non-root, with `uv sync --frozen` and
@@ -68,14 +68,14 @@
   `depends_on`; add `GEMINI_API_KEY=` empty to `.env.example` (design, Platform Changes). Verify:
   `docker compose run --rm recommendation bin/lint` and `mypy` pass on the empty packages, and `docker compose config`
   passes without `GEMINI_API_KEY`.
-- [ ] 1.2 [unit] Write the domain tests (red): `PreferenceText` accepts 1 to 200 characters after trimming, and a text
+- [x] 1.2 [unit] Write the domain tests (red): `PreferenceText` accepts 1 to 200 characters after trimming, and a text
   made only of spaces is no preference text; `RecommendationList` holds a `basis` (`HISTORY`, `PREFERENCES`,
   `HISTORY_AND_PREFERENCES`, `UPCOMING`) and at most 5 recommendations, each event once; a `Recommendation` has an
   event and an optional explanation; `CatalogEvent` builds its embedding text with its type (design, Domain Model).
   Verify: the tests fail with `pytest tests/unit/test_domain.py`.
-- [ ] 1.3 Implement the value objects of 1.2 in `domain/`, with no framework import. Verify: the tests of 1.2 pass;
+- [x] 1.3 Implement the value objects of 1.2 in `domain/`, with no framework import. Verify: the tests of 1.2 pass;
   `bin/lint` (with `lint-imports`) and `mypy` pass.
-- [ ] 1.4 [unit] Write the tests of the ports' types and of the fakes (red): `Caller`'s `repr` never contains the
+- [x] 1.4 [unit] Write the tests of the ports' types and of the fakes (red): `Caller`'s `repr` never contains the
   `Authorization` header (Req Services never expose or accept tokens outside the Authorization header - Scenario:
   Request with a token is logged, at type level); `KeywordEmbeddingModel` gives one dimension per concept of the
   design's table, with Spanish and English keywords, ignores case and accents, counts whole words, normalizes the
@@ -85,21 +85,21 @@
   orders per `sub` that can fail or never answer. Every fake records what it receives, so tests can assert that a model
   got no request and inspect its content (SR-06, SR-09). `RecommendationCache` gets no fake: its test double is C's
   adapter with a test clock (design, Ports and Parallel Work). Verify: the tests fail.
-- [ ] 1.5 Implement `application/ports.py` exactly as in the design: the protocols, `SearchCriteria`, `Caller`,
+- [x] 1.5 Implement `application/ports.py` exactly as in the design: the protocols, `SearchCriteria`, `Caller`,
   `IndexEntry`, `ExplanationRequest`, `ResultKey` and the exceptions `CatalogUnavailable`, `ModelUnavailable`,
   `IndexUnavailable` and `OrderHistoryUnavailable`; and the fakes of 1.4 in `infrastructure/fakes/`. Verify: the tests
   of 1.4 pass; `mypy` passes.
-- [ ] 1.6 [unit] Write the shared index store suite `tests/contract/test_event_index_store.py` (red), parametrized by a
+- [x] 1.6 [unit] Write the shared index store suite `tests/contract/test_event_index_store.py` (red), parametrized by a
   store factory so group 3 adds Chroma: the first `current` is an empty snapshot; `publish` returns a snapshot with a
   higher version and leaves the earlier snapshot unchanged (SR-05); `most_similar` and `next_upcoming` skip entries no
   longer listed, events started at the criteria's time and excluded ids, honor the limit and order by similarity or by
   start time; `find` also returns entries no longer listed; a store set to fail raises `IndexUnavailable` (design,
   Domain Model: `EventIndex`; Req Events no longer listed remain only as history - Scenario: Event no longer listed,
   at store level). Verify: the suite fails.
-- [ ] 1.7 Implement the in-memory `EventIndexStore` and `IndexSnapshot` in `infrastructure/fakes/`, then push the
+- [x] 1.7 Implement the in-memory `EventIndexStore` and `IndexSnapshot` in `infrastructure/fakes/`, then push the
   branch on Mon 2026-12-07 so B and C can start their `[early]` tasks. Verify: the suite of 1.6 passes; the branch is
   on GitHub.
-- [ ] 1.8 [unit] Write `tests/acceptance/test_service_access.py` (red), the token-claims tests of `sales` applied to
+- [x] 1.8 [unit] Write `tests/acceptance/test_service_access.py` (red), the token-claims tests of `sales` applied to
   `recommendation`, with a route that requires `ADMIN` defined only in the test module, on the app under test, and
   never in the application's router (Req Services take roles only from the platform roles
   in realm_access.roles - Scenarios: Default roles of the identity service; Role in another claim; Token without realm
@@ -109,15 +109,15 @@
   trust the token validated by the gateway - Scenarios: Valid token forwarded by the gateway; Payload that cannot be
   decoded. Req Services never expose or accept tokens outside the Authorization header - Scenarios: Request with a
   token is logged; Token in the query string). Verify: the tests fail.
-- [ ] 1.9 Implement `api/auth.py` from that of `sales`: it stores the accepted `sub` in `request.state.user_id`
+- [x] 1.9 Implement `api/auth.py` from that of `sales`: it stores the accepted `sub` in `request.state.user_id`
   (RL-06) and builds the `Caller` with the `Authorization` header and the correlation id only when it is well formed
   (RL-03). Verify: the tests of 1.8 pass.
-- [ ] 1.10 [unit] Write `tests/unit/test_request_log.py`, a copy of that of `sales` with
+- [x] 1.10 [unit] Write `tests/unit/test_request_log.py`, a copy of that of `sales` with
   `service_name="recommendation"`, and an acceptance test (red): one line per request with exactly the fixed fields,
   and a request with a preference text writes one line that does not contain the text (Req Recommendation requests are
   logged like those of the other services - Scenario: Request with a preference text; RL-08). Verify: the tests fail.
-- [ ] 1.11 Copy `api/request_log.py` and add the middleware to the app. Verify: the tests of 1.10 pass.
-- [ ] 1.12 [unit] Write `tests/test_health_api.py` (red): with an empty in-memory index, `GET` and `HEAD /health`
+- [x] 1.11 Copy `api/request_log.py` and add the middleware to the app. Verify: the tests of 1.10 pass.
+- [x] 1.12 [unit] Write `tests/test_health_api.py` (red): with an empty in-memory index, `GET` and `HEAD /health`
   answer `200` with `status` `ok`, `service` `recommendation` and `database` `ok` within 1 second (Req The health
   endpoint reports a healthy service - Scenario: Healthy recommendation service with an empty index); with the
   catalog, order history and both model fakes failing or never answering, the answer is still `200` with `database`
@@ -127,9 +127,9 @@
   requirements (Healthy catalog service; Database stopped; Database available again) keep the health tests of
   `catalog`, `sales` and `payments`; for `recommendation` the database container plays no part, as Scenario: Other
   services and models unavailable shows. Verify: the tests fail.
-- [ ] 1.13 Implement `application/health.py` and `api/health.py`; the index opens on first use, never at startup
+- [x] 1.13 Implement `application/health.py` and `api/health.py`; the index opens on first use, never at startup
   (SR-15). Verify: the tests of 1.12 pass.
-- [ ] 1.14 [unit] Write `services/recommendation/openapi.yaml` exactly as in the design (`/recommendations`,
+- [x] 1.14 [unit] Write `services/recommendation/openapi.yaml` exactly as in the design (`/recommendations`,
   `RecommendationList`, `Recommendation`, `GET` and `HEAD /health`), `tests/test_openapi_contract.py` like that of
   `sales` (D-24), and `tests/acceptance/test_recommendations_api.py` with the app wired to fakes (red): an empty index
   gives `200` with an empty list (Req A CLIENT gets a short list of recommended events - Scenario: Empty index); the
@@ -137,11 +137,11 @@
   recommendations - Scenarios: CLIENT; EVENT_OWNER; ADMIN; No token); 200 characters gives `200`, and 201 gives `422`
   naming `preference_text` while no model fake receives a request (Req The preference text has at most 200
   characters - Scenarios: Text at the limit; Text over the limit). Verify: the tests fail.
-- [ ] 1.15 Implement the route `GET /recommendations` with the design's schemas, a `RecommendEvents` that returns the
+- [x] 1.15 Implement the route `GET /recommendations` with the design's schemas, a `RecommendEvents` that returns the
   next upcoming events of the current snapshot (the minimum for 1.14; C completes it in group 4) and the composition
   root that wires the fakes. Verify: the tests of 1.14 and the contract test pass; coverage of the service is at least
   80 %.
-- [ ] 1.16 [integration] Write the platform checks (red): an example line with `service` `recommendation` passes the
+- [x] 1.16 [integration] Write the platform checks (red): an example line with `service` `recommendation` passes the
   `unittest` of `tests/platform/request-log.schema.json`; `recommendation` joins `REQUEST_LOG_SERVICES` in
   `tests/smoke/request-log-checks.sh` and the service list of `log-collection-checks.sh`; a new
   `tests/smoke/recommendation-checks.sh`, sourced by `smoke-test.sh`, checks that `GET /api/recommendation/health`
@@ -149,16 +149,16 @@
   recommendation service with an empty index, through the gateway) and that `GET /api/recommendation/recommendations`
   answers `401` without a token and `200` with the `CLIENT` test token (Req Only a CLIENT gets recommendations -
   Scenarios: No token; CLIENT, through the gateway). Verify: the checks fail.
-- [ ] 1.17 Add `recommendation` to the `service` values of `request-log.schema.json`, write
+- [x] 1.17 Add `recommendation` to the `service` values of `request-log.schema.json`, write
   `infra/gateway/routes/recommendation.conf` like that of `sales` (ADR-0003) and add `recommendation` to the gateway's
   `depends_on` (DS-07). Verify: `python -I -B -m unittest discover -s tests/platform` and
   `COMPOSE_FILE=docker-compose.yml:tests/smoke/compose.echo.yml tests/smoke/smoke-test.sh --require-echo` pass.
-- [ ] 1.18 [integration] Add to `tests/platform/database-isolation.sh` the check that the database container holds no
+- [x] 1.18 [integration] Add to `tests/platform/database-isolation.sh` the check that the database container holds no
   database and no role named `recommendation` (Req Each service has its own logical database - Scenario: Service that
   stores only a rebuildable index); the check of the other databases stays as it is (Scenario: Databases after the
   first start). Nothing creates them, so the new check passes at once: show that it works by creating the role by hand,
   seeing it fail, and dropping the role. Verify: the isolation test passes after `docker compose up --wait`.
-- [ ] 1.19 [manual] Measure the image size of `recommendation`, the memory of its idle container after
+- [x] 1.19 [manual] Measure the image size of `recommendation`, the memory of its idle container after
   `docker compose up --wait`, and the duration of the `quality` and `smoke-test` jobs of this pull request against the
   last run on `main`; write the numbers in the pull request description, for the team log of 5.12. If they put the
   15-minute CI limit or the machines with about 3 GiB for WSL (#24) at risk, stop and raise it with the team before B

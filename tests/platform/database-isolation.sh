@@ -16,12 +16,16 @@
 #
 # The host needs only bash and docker (D-12).
 #
-# Change project-bootstrap, task 2.3 (design: platform/database-isolation, DS-02).
+# Change project-bootstrap, task 2.3 (design: platform/database-isolation, DS-02), and the scenario Service that
+# stores only a rebuildable index of change e2-semantic-recommendations, task 1.18.
 
 set -uo pipefail
 
 # Service databases, each accessed by a role of the same name; the identity service uses "keycloak" (task 2.8).
 readonly SERVICE_DATABASES=(catalog sales payments keycloak)
+# Services that store only an index they can rebuild from the APIs of other services, so they have no database and
+# no role, which would have the name of the service (DS-02).
+readonly INDEX_ONLY_SERVICES=(recommendation)
 readonly PROBE_ROLE="isolation_probe_role_$$"
 readonly PROBE_DATABASE="isolation_probe_db_$$"
 
@@ -113,6 +117,35 @@ check_databases_exist() {
     pass "$scenario"
   else
     fail "$scenario" "missing databases: ${missing[*]}"
+  fi
+}
+
+# Req database-isolation: Each service has its own logical database - Scenario: Service that stores only a
+# rebuildable index. Only the exact name of the service counts, as for the databases above.
+check_no_database_for_index_only_services() {
+  local scenario="Service that stores only a rebuildable index" databases roles service
+  local -a problems=()
+  database_unreachable "$scenario" && return
+  if ! databases=$(run_admin_sql "SELECT datname FROM pg_database"); then
+    fail "$scenario" "the databases could not be listed: $databases"
+    return
+  fi
+  if ! roles=$(run_admin_sql "SELECT rolname FROM pg_roles"); then
+    fail "$scenario" "the roles could not be listed: $roles"
+    return
+  fi
+  for service in "${INDEX_ONLY_SERVICES[@]}"; do
+    if [[ $'\n'$databases$'\n' == *$'\n'$service$'\n'* ]]; then
+      problems+=("database $service exists")
+    fi
+    if [[ $'\n'$roles$'\n' == *$'\n'$service$'\n'* ]]; then
+      problems+=("role $service exists")
+    fi
+  done
+  if ((${#problems[@]} == 0)); then
+    pass "$scenario"
+  else
+    fail "$scenario" "$(join_problems "${problems[@]}")"
   fi
 }
 
@@ -261,6 +294,7 @@ main() {
   trap cleanup EXIT
 
   check_databases_exist
+  check_no_database_for_index_only_services
   check_roles_create_tables
   check_distinct_roles
 

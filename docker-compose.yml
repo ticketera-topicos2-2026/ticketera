@@ -258,6 +258,46 @@ services:
         - -c
         - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)
 
+  # Recommendation service (change e2-semantic-recommendations, task 1.1). It has no PostgreSQL database: its only
+  # data is an embedded index, rebuilt from the public catalog API (SR-03). No depends_on, because it starts without
+  # catalog or sales.
+  recommendation:
+    build:
+      context: ./services/recommendation
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    command:
+      # bin/run starts Uvicorn with one worker and --no-access-log, like the image's CMD (SR-03, RL-10).
+      - bin/run
+    labels:
+      ticketera.health-path: /health
+      ticketera.lint: bin/lint
+      ticketera.typecheck: mypy
+      # --cov measures domain and application and fails below 80 % (D-18; [tool.coverage] in pyproject.toml).
+      ticketera.test: pytest --cov
+    environment:
+      # Optional: when it is empty or missing, the service uses deterministic fake models (SR-09).
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - ./services/recommendation:/app
+      # Embedded index, outside the bind mount; the image creates the folder owned by its non-root user, so the
+      # volume gets that owner when it is first created.
+      - ticketera-recommendation-index:/var/lib/recommendation/index
+    networks:
+      - backend
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      <<: *healthcheck-defaults
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)
+
   # Frontend with the status page (change project-bootstrap, task 4.5).
   frontend:
     build:
@@ -331,6 +371,8 @@ services:
       sales:
         condition: service_healthy
       payments:
+        condition: service_healthy
+      recommendation:
         condition: service_healthy
     security_opt:
       - no-new-privileges:true
@@ -471,3 +513,6 @@ volumes:
   # Loki data and Alloy read positions (e1-request-log, RL-14); removed only with "docker compose down -v".
   ticketera-loki-data:
   ticketera-alloy-data:
+  # Embedded index of recommendation (e2-semantic-recommendations, SR-03); it can be rebuilt, so deleting it loses
+  # no data.
+  ticketera-recommendation-index:

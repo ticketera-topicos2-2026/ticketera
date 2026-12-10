@@ -153,7 +153,7 @@
   `infra/gateway/routes/recommendation.conf` like that of `sales` (ADR-0003) and add `recommendation` to the gateway's
   `depends_on` (DS-07). Verify: `python -I -B -m unittest discover -s tests/platform` and
   `COMPOSE_FILE=docker-compose.yml:tests/smoke/compose.echo.yml tests/smoke/smoke-test.sh --require-echo` pass.
-- [ ] 1.18 [integration] Add to `tests/platform/database-isolation.sh` the check that the database container holds no
+- [x] 1.18 [integration] Add to `tests/platform/database-isolation.sh` the check that the database container holds no
   database and no role named `recommendation` (Req Each service has its own logical database - Scenario: Service that
   stores only a rebuildable index); the check of the other databases stays as it is (Scenario: Databases after the
   first start). Nothing creates them, so the new check passes at once: show that it works by creating the role by hand,

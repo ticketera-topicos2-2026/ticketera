@@ -6,6 +6,8 @@ a refresh; after a swap the store keeps the current and the previous version and
 a request in progress may still read the previous one.
 """
 
+import asyncio
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -117,3 +119,31 @@ async def test_unavailable_store_recovers_when_the_folder_can_be_opened(index_pa
     index_path.unlink()
 
     assert await (await store.current()).entries() == []
+
+
+async def test_a_read_that_gives_up_does_not_restart_the_open(
+    index_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SR-15, SR-07: /health gives up on a read of the index after 2 seconds. When the folder takes longer
+    to open, as on a loaded machine, the open goes on after the read gives up, and the next read uses it
+    instead of opening the folder again, so a slow open cannot keep /health unavailable."""
+    from recommendation.infrastructure.chroma_index_store import ChromaEventIndexStore
+
+    opens: list[Path] = []
+    open_folder = ChromaEventIndexStore._open_folder
+
+    def slow_open_folder(store: ChromaEventIndexStore) -> object:
+        opens.append(index_path)
+        time.sleep(0.5)
+        return open_folder(store)
+
+    monkeypatch.setattr(ChromaEventIndexStore, "_open_folder", slow_open_folder)
+    store = _store(index_path)
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.1):
+            await store.current()
+
+    snapshot = await store.current()
+
+    assert await snapshot.entries() == []
+    assert len(opens) == 1

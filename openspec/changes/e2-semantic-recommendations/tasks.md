@@ -260,13 +260,13 @@
   `database` `unavailable` within 3 seconds and the process keeps running (Req The health endpoint reports an
   unreachable database - Scenario: Embedded index unreadable; SR-15). Verify: the tests fail before the wiring and pass
   after; the smoke test passes.
-- [ ] 3.15 [unit] Write the refresh task tests with a test clock (red): the task starts with the app without delaying
+- [x] 3.15 [unit] Write the refresh task tests with a test clock (red): the task starts with the app without delaying
   startup or `/health`, and runs every 60 seconds; when the reader fails at the first start and recovers, the events
   are indexed at the next run, within 5 minutes (Req A failed refresh keeps the previous index - Scenario: Catalog
   unavailable at the first start); an event added to the reader is indexed at the next run (Req The index is refreshed
   periodically - Scenario: New event); without `GEMINI_API_KEY` the app uses `KeywordEmbeddingModel`, and with it the
   Gemini adapter (SR-09). Verify: the tests fail.
-- [ ] 3.16 Implement the background refresh task in the app's lifespan and wire the catalog reader and the embedding
+- [x] 3.16 Implement the background refresh task in the app's lifespan and wire the catalog reader and the embedding
   model chosen by the key. Verify: the tests of 3.15 pass; after `docker compose up --wait` and
   `tests/api/run.sh seed`, `GET /api/recommendation/recommendations` as the `CLIENT` test user lists seeded events
   within 2 minutes; coverage stays at 80 % or more.

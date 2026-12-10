@@ -149,7 +149,7 @@
   recommendation service with an empty index, through the gateway) and that `GET /api/recommendation/recommendations`
   answers `401` without a token and `200` with the `CLIENT` test token (Req Only a CLIENT gets recommendations -
   Scenarios: No token; CLIENT, through the gateway). Verify: the checks fail.
-- [ ] 1.17 Add `recommendation` to the `service` values of `request-log.schema.json`, write
+- [x] 1.17 Add `recommendation` to the `service` values of `request-log.schema.json`, write
   `infra/gateway/routes/recommendation.conf` like that of `sales` (ADR-0003) and add `recommendation` to the gateway's
   `depends_on` (DS-07). Verify: `python -I -B -m unittest discover -s tests/platform` and
   `COMPOSE_FILE=docker-compose.yml:tests/smoke/compose.echo.yml tests/smoke/smoke-test.sh --require-echo` pass.

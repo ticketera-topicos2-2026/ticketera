@@ -254,7 +254,7 @@
   that search the current snapshot while a new version is written all succeed (Req A refresh does not interrupt
   recommendations - Scenario: Requests during a refresh, at store level). Verify: the tests fail.
 - [x] 3.13 Implement the restart and model handling of 3.12 in the Chroma store. Verify: the tests of 3.12 pass.
-- [ ] 3.14 [integration] Write the health tests with Chroma (red), then wire Chroma at the volume path into the
+- [x] 3.14 [integration] Write the health tests with Chroma (red), then wire Chroma at the volume path into the
   composition root: an empty index gives `200` with `database` `ok` (Req The health endpoint reports a healthy
   service - Scenario: Healthy recommendation service with an empty index); an unreadable folder gives `503` with
   `database` `unavailable` within 3 seconds and the process keeps running (Req The health endpoint reports an

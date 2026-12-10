@@ -158,7 +158,7 @@
   stores only a rebuildable index); the check of the other databases stays as it is (Scenario: Databases after the
   first start). Nothing creates them, so the new check passes at once: show that it works by creating the role by hand,
   seeing it fail, and dropping the role. Verify: the isolation test passes after `docker compose up --wait`.
-- [ ] 1.19 [manual] Measure the image size of `recommendation`, the memory of its idle container after
+- [x] 1.19 [manual] Measure the image size of `recommendation`, the memory of its idle container after
   `docker compose up --wait`, and the duration of the `quality` and `smoke-test` jobs of this pull request against the
   last run on `main`; write the numbers in the pull request description, for the team log of 5.12. If they put the
   15-minute CI limit or the machines with about 3 GiB for WSL (#24) at risk, stop and raise it with the team before B

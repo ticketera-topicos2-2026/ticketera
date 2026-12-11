@@ -1,0 +1,41 @@
+meta {
+  name: CLIENT buys a seat of Noche de Rock en el Lago
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{salesUrl}}/events/{{rockLagoId}}/orders
+  body: json
+  auth: bearer
+}
+
+headers {
+  Idempotency-Key: 5eed0000-0000-4000-9000-000000000001
+}
+
+auth:bearer {
+  token: {{clientToken}}
+}
+
+body:json {
+  {
+    "seat_ids": ["PLATEA-1"]
+  }
+}
+
+script:post-response {
+  if (res.status !== 201) {
+    bru.runner.stopExecution();
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.order_id: isDefined
+  res.body.status: eq "CONFIRMED"
+}
+
+docs {
+  Seed data (SR-16). A fixed idempotency key: a second run returns the same order.
+}

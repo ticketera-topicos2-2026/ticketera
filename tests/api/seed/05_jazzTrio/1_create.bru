@@ -1,0 +1,68 @@
+meta {
+  name: Create Trío de Jazz Moderno
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{catalogUrl}}/manage/events
+  body: json
+  auth: bearer
+}
+
+headers {
+  Idempotency-Key: 5eed0000-0000-4000-8000-000000000005
+}
+
+auth:bearer {
+  token: {{ownerToken}}
+}
+
+body:json {
+  {
+    "title": "Trío de Jazz Moderno",
+    "description": "Un trío de piano, contrabajo y batería presenta su nuevo disco de jazz.",
+    "type": "CONCERT",
+    "organizer_name": "Club del Jazz",
+    "participants": [
+      {
+        "name": "Ana Ferreyra Trío"
+      }
+    ],
+    "starts_at": "2027-06-05T22:00:00Z",
+    "venue": {
+      "name": "Sala Cultural",
+      "city": "Mendoza"
+    },
+    "zones": [
+      {
+        "code": "PLATEA",
+        "name": "Platea",
+        "modality": "NUMBERED",
+        "seat_count": 4
+      }
+    ]
+  }
+}
+
+script:post-response {
+  // The next requests of the seed need this id: without it, stop the run instead of sending them.
+  if (res.status === 201) {
+    bru.setVar("eventId", res.body.id);
+    bru.setVar("jazzTrioId", res.body.id);
+  } else {
+    bru.runner.stopExecution();
+  }
+}
+
+tests {
+  test("creates the event, or returns the one created on a previous run", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.title).to.equal("Trío de Jazz Moderno");
+    expect(["DRAFT", "PUBLISHED"]).to.include(res.body.status);
+  });
+}
+
+docs {
+  Seed data (SR-16). A fixed idempotency key: a second run returns the same event, published by then.
+}

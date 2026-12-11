@@ -1,0 +1,8 @@
+{
+  "version": "1",
+  "name": "Seed data",
+  "type": "collection",
+  "ignore": [
+    "node_modules"
+  ]
+}

@@ -201,22 +201,22 @@
 
 ## 3. Indexing (B, Mon 2026-12-07 to Wed 2026-12-09)
 
-- [ ] 3.1 [early] [bruno] Write the seed collection `tests/api/seed/` (SR-16): published events of every concept of
+- [x] 3.1 [early] [bruno] Write the seed collection `tests/api/seed/` (SR-16): published events of every concept of
   the `KeywordEmbeddingModel` table, including rock concerts, jazz concerts and classic plays, with fixed dates in 2027;
   their `sales` inventory; and orders of the `CLIENT` test user for some rock concerts, all with fixed idempotency
   keys. Each request asserts its result, accepting the replay answer on a second run. Verify: `tests/api/run.sh seed`
   passes twice in a row, and the second run creates no event, inventory or order.
-- [ ] 3.2 [early] [unit] Write `tests/unit/test_refresh_index.py` with the fakes (red): one refresh indexes 100 listed
+- [x] 3.2 [early] [unit] Write `tests/unit/test_refresh_index.py` with the fakes (red): one refresh indexes 100 listed
   events (Req The index is built at startup - Scenario: First start); a reader that lists 150 events gives 150 entries
   (Scenario: Catalog with several pages, at use case level); a new event is indexed and a changed one embedded again
   with its new data (Req The index is refreshed periodically - Scenarios: New event; Changed event); a refresh without
   changes sends the embedding model no request (Scenario: Unchanged events); the version changes when an event is added
   and stays the same without changes (Req The index has a version - Scenarios: Refresh with changes; Refresh without
   changes); only new and changed events are embedded, in batches of 20. Verify: the tests fail.
-- [ ] 3.3 [early] Implement `RefreshIndex` in `application/` and the invariants of `EventIndex` in `domain/` (one
+- [x] 3.3 [early] Implement `RefreshIndex` in `application/` and the invariants of `EventIndex` in `domain/` (one
   embedding model; the version changes only when an entry is added, changed or no longer listed). Verify: the tests of
   3.2 pass.
-- [ ] 3.4 [early] [unit] Write the failure tests of `RefreshIndex` (red): with the reader failing, the current snapshot
+- [x] 3.4 [early] [unit] Write the failure tests of `RefreshIndex` (red): with the reader failing, the current snapshot
   and version stay the same (Req A failed refresh keeps the previous index - Scenario: Catalog unavailable); with the
   reader failing on the second page, nothing changes and no event is marked as no longer listed (Scenario: Catalog
   fails halfway); with the embedding model failing after 60 of 100 new events, the 60 can be found and the next refresh
@@ -224,8 +224,8 @@
   exhausted); a changed event whose batch fails keeps its previous entry; an event the reader no longer lists is kept,
   marked, skipped by `most_similar` and `next_upcoming` and returned by `find` (Req Events no longer listed remain only
   as history - Scenario: Event no longer listed). Verify: the tests fail.
-- [ ] 3.5 [early] Implement the failure handling of 3.4 in `RefreshIndex`. Verify: the tests of 3.4 pass.
-- [ ] 3.6 [early] [unit] Write the catalog reader tests with a simulated `httpx` transport (red): it reads
+- [x] 3.5 [early] Implement the failure handling of 3.4 in `RefreshIndex`. Verify: the tests of 3.4 pass.
+- [x] 3.6 [early] [unit] Write the catalog reader tests with a simulated `httpx` transport (red): it reads
   `GET http://catalog:8000/events` with `limit=100` page by page until `total`, and 150 events over two pages give 150
   events (Req The index is built at startup - Scenario: Catalog with several pages); a `total` that changes between
   pages, a number of distinct events other than `total`, an error status, a connection error or a timeout raise
@@ -233,40 +233,40 @@
   events are indexed - Scenario: Draft) and no `X-Correlation-ID` (Req Calls to other services carry the correlation
   id - Scenario: Index refresh, at adapter level); it follows no redirect and ignores proxy variables (design, STRIDE).
   Verify: the tests fail.
-- [ ] 3.7 [early] Implement the catalog reader in `infrastructure/`. Verify: the tests of 3.6 pass.
-- [ ] 3.8 [early] [unit] Write the Gemini embedding adapter tests with a simulated transport (red): model
+- [x] 3.7 [early] Implement the catalog reader in `infrastructure/`. Verify: the tests of 3.6 pass.
+- [x] 3.8 [early] [unit] Write the Gemini embedding adapter tests with a simulated transport (red): model
   `gemini-embedding-2` with 768 dimensions, at most 20 events per request, the key only in a header and never in the
   URL, a body with only event texts or the preference text (Req Models receive no personal data - Scenario: Request
   content sent to the models, embedding side), and an error status, a timeout or a malformed body raise
   `ModelUnavailable`; its `model_id` names the model and the dimensions (SR-08). Verify: the tests fail.
-- [ ] 3.9 [early] Implement the Gemini embedding adapter in `infrastructure/`, with the model name as a constant.
+- [x] 3.9 [early] Implement the Gemini embedding adapter in `infrastructure/`, with the model name as a constant.
   Verify: the tests of 3.8 pass.
-- [ ] 3.10 [integration] Add a Chroma factory, on a temporary folder, to the suite of 1.6 (red), with Chroma-only tests:
+- [x] 3.10 [integration] Add a Chroma factory, on a temporary folder, to the suite of 1.6 (red), with Chroma-only tests:
   each version is a new collection, marked ready only when it is complete; versions older than the previous one are
   deleted after a swap (SR-03, SR-05). Verify: the Chroma cases fail and the in-memory ones still pass.
-- [ ] 3.11 Implement the Chroma `EventIndexStore` in `infrastructure/`. Verify: the suite of 1.6 passes for both
+- [x] 3.11 Implement the Chroma `EventIndexStore` in `infrastructure/`. Verify: the suite of 1.6 passes for both
   stores.
-- [ ] 3.12 [integration] Write the Chroma restart tests (red): a new store on the same folder uses the newest ready
+- [x] 3.12 [integration] Write the Chroma restart tests (red): a new store on the same folder uses the newest ready
   collection of its embedding model and deletes unfinished ones; on an emptied folder, a refresh indexes the listed
   events again (Req The index is built at startup - Scenario: Index deleted); a store opened with another `model_id`
   sees none of the first model's entries, and after a refresh searches only the new collection (Req Embeddings of
   different models are never mixed - Scenario: Model key added to a development environment); 20 concurrent readers
   that search the current snapshot while a new version is written all succeed (Req A refresh does not interrupt
   recommendations - Scenario: Requests during a refresh, at store level). Verify: the tests fail.
-- [ ] 3.13 Implement the restart and model handling of 3.12 in the Chroma store. Verify: the tests of 3.12 pass.
-- [ ] 3.14 [integration] Write the health tests with Chroma (red), then wire Chroma at the volume path into the
+- [x] 3.13 Implement the restart and model handling of 3.12 in the Chroma store. Verify: the tests of 3.12 pass.
+- [x] 3.14 [integration] Write the health tests with Chroma (red), then wire Chroma at the volume path into the
   composition root: an empty index gives `200` with `database` `ok` (Req The health endpoint reports a healthy
   service - Scenario: Healthy recommendation service with an empty index); an unreadable folder gives `503` with
   `database` `unavailable` within 3 seconds and the process keeps running (Req The health endpoint reports an
   unreachable database - Scenario: Embedded index unreadable; SR-15). Verify: the tests fail before the wiring and pass
   after; the smoke test passes.
-- [ ] 3.15 [unit] Write the refresh task tests with a test clock (red): the task starts with the app without delaying
+- [x] 3.15 [unit] Write the refresh task tests with a test clock (red): the task starts with the app without delaying
   startup or `/health`, and runs every 60 seconds; when the reader fails at the first start and recovers, the events
   are indexed at the next run, within 5 minutes (Req A failed refresh keeps the previous index - Scenario: Catalog
   unavailable at the first start); an event added to the reader is indexed at the next run (Req The index is refreshed
   periodically - Scenario: New event); without `GEMINI_API_KEY` the app uses `KeywordEmbeddingModel`, and with it the
   Gemini adapter (SR-09). Verify: the tests fail.
-- [ ] 3.16 Implement the background refresh task in the app's lifespan and wire the catalog reader and the embedding
+- [x] 3.16 Implement the background refresh task in the app's lifespan and wire the catalog reader and the embedding
   model chosen by the key. Verify: the tests of 3.15 pass; after `docker compose up --wait` and
   `tests/api/run.sh seed`, `GET /api/recommendation/recommendations` as the `CLIENT` test user lists seeded events
   within 2 minutes; coverage stays at 80 % or more.

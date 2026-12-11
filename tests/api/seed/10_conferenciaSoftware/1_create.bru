@@ -1,0 +1,71 @@
+meta {
+  name: Create Conferencia de Software y Datos
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{catalogUrl}}/manage/events
+  body: json
+  auth: bearer
+}
+
+headers {
+  Idempotency-Key: 5eed0000-0000-4000-8000-000000000010
+}
+
+auth:bearer {
+  token: {{ownerToken}}
+}
+
+body:json {
+  {
+    "title": "Conferencia de Software y Datos",
+    "description": "Charlas sobre arquitectura de software, ingeniería de datos y buenas prácticas.",
+    "type": "CONFERENCE",
+    "organizer_name": "Comunidad Dev Litoral",
+    "participants": [
+      {
+        "name": "Valeria Gómez"
+      },
+      {
+        "name": "Diego Herrera"
+      }
+    ],
+    "starts_at": "2027-09-10T13:00:00Z",
+    "venue": {
+      "name": "Centro de Convenciones",
+      "city": "Rosario"
+    },
+    "zones": [
+      {
+        "code": "PLATEA",
+        "name": "Platea",
+        "modality": "NUMBERED",
+        "seat_count": 4
+      }
+    ]
+  }
+}
+
+script:post-response {
+  // The next requests of the seed need this id: without it, stop the run instead of sending them.
+  if (res.status === 201) {
+    bru.setVar("eventId", res.body.id);
+    bru.setVar("conferenciaSoftwareId", res.body.id);
+  } else {
+    bru.runner.stopExecution();
+  }
+}
+
+tests {
+  test("creates the event, or returns the one created on a previous run", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.title).to.equal("Conferencia de Software y Datos");
+    expect(["DRAFT", "PUBLISHED"]).to.include(res.body.status);
+  });
+}
+
+docs {
+  Seed data (SR-16). A fixed idempotency key: a second run returns the same event, published by then.
+}

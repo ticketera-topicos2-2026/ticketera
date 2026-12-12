@@ -14,6 +14,7 @@ from recommendation.application.ports import (
     EmbeddingModel,
     EventIndexStore,
     OrderHistory,
+    RecommendationCache,
 )
 
 
@@ -24,6 +25,7 @@ class ServiceAdapters:
     embedding_model: EmbeddingModel
     chat_model: ChatModel
     order_history: OrderHistory
+    cache: RecommendationCache
 
 
 def get_adapters(request: Request) -> ServiceAdapters:

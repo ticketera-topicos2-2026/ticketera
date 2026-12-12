@@ -26,7 +26,13 @@ def recommend_events(adapters: Annotated[ServiceAdapters, Depends(get_adapters)]
     """The only place that builds the use case from the adapters. It holds no state of its own, so one per
     request costs nothing; a test can replace it through `app.dependency_overrides`, for example to set the
     clock."""
-    return RecommendEvents(adapters.index_store)
+    return RecommendEvents(
+        index_store=adapters.index_store,
+        order_history=adapters.order_history,
+        embedding_model=adapters.embedding_model,
+        chat_model=adapters.chat_model,
+        cache=adapters.cache,
+    )
 
 
 # An async route: the ports are asynchronous and the use case applies the time limits (SR-07).

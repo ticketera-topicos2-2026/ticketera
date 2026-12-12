@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 from recommendation.api.adapters import ServiceAdapters
 from recommendation.application.ports import IndexEntry, IndexSnapshot
+from recommendation.infrastructure.cache import InMemoryRecommendationCache
 from recommendation.infrastructure.fakes.behavior import wait_forever
 from recommendation.infrastructure.fakes.catalog import FixedCatalogReader
 from recommendation.infrastructure.fakes.chat import FakeChatModel
@@ -24,6 +25,7 @@ def fake_adapters() -> ServiceAdapters:
         embedding_model=KeywordEmbeddingModel(),
         chat_model=FakeChatModel(),
         order_history=FakeOrderHistory({}),
+        cache=InMemoryRecommendationCache(),
     )
 
 

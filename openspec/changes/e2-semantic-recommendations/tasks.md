@@ -335,7 +335,7 @@
   the gateway; the smoke test passes; coverage stays at 80 % or more.
 ## 5. Integration (A, Fri 2026-12-11)
 
-- [ ] 5.1 Write ADR-0012, `docs/adr/adr-0012-recomendaciones-semanticas.md`, with the
+- [x] 5.1 Write ADR-0012, `docs/adr/adr-0012-recomendaciones-semanticas.md`, with the
   `create-architectural-decision-record` skill: the embedded vector store as an exception to ADR-0004, the external
   model provider, and the index fed by the public catalog API instead of domain events (SR-03, SR-04, SR-08; D-26,
   D-27); add it to the index in `docs/adr/README.md`. Verify: the links of `design.md` to ADR-0012 resolve, and the ADR

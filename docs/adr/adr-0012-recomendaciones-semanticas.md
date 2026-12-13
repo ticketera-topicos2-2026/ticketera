@@ -31,7 +31,7 @@ Hechos que enmarcan la decisión:
 
 - ADR-0004 da a cada servicio una base lógica en PostgreSQL, y ningún servicio lee la base de otro (D-06).
 - `recommendation` no es dueño de ningún dato: todo lo que guarda sale de la API pública de `catalog` y se puede
-  volver a calcular.
+  volver a calcular, salvo los eventos comprados que ya pasaron, que `catalog` deja de listar (NEG-003).
 - `GET /events` de `catalog` es público y lista solo los eventos publicados que no empezaron. El evento de
   integración `EventPublished` está documentado (EC-13 de `e1-event-catalog`), pero todavía no sale de `catalog`, y
   RabbitMQ queda fuera de la Etapa II (D-40).

@@ -345,7 +345,7 @@
   service unhealthy; One service stopped). Verify: `docker compose run --rm frontend npx vitest run` fails.
 - [x] 5.3 Add `recommendation` to `BACKEND_SERVICES` and a Spanish description to `SERVICE_DESCRIPTIONS`. Verify: the
   tests of 5.2 pass; `npx eslint .` and `npx tsc --noEmit` pass.
-- [ ] 5.4 [integration] Add to `tests/smoke/recommendation-checks.sh`: a `CLIENT` request through the gateway leaves a
+- [x] 5.4 [integration] Add to `tests/smoke/recommendation-checks.sh`: a `CLIENT` request through the gateway leaves a
   gateway, a `recommendation` and a `sales` line with the same correlation id (Req Calls to other services carry the
   correlation id - Scenario: Request followed into sales); the `catalog` lines of the index refresh have a `null`
   correlation id (Scenario: Index refresh). Verify: the smoke test passes locally and in CI.

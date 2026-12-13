@@ -1,7 +1,7 @@
 /** Health check of one backend service through the gateway (spec platform/service-health; DS-15). */
 
 /** The backend services the status page shows. */
-export const BACKEND_SERVICES = ["catalog", "sales", "payments"] as const;
+export const BACKEND_SERVICES = ["catalog", "sales", "payments", "recommendation"] as const;
 
 /** Time limit of each health request: one slow service does not delay the others (DS-15). */
 export const HEALTH_TIMEOUT_MS = 5_000;

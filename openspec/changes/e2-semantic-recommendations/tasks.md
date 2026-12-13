@@ -343,7 +343,7 @@
 - [x] 5.2 [unit] Update the Vitest tests of `checkServiceHealth` and `App` (red) so the status page shows four
   services (Req The status page shows the health of every backend service - Scenarios: All services healthy; One
   service unhealthy; One service stopped). Verify: `docker compose run --rm frontend npx vitest run` fails.
-- [ ] 5.3 Add `recommendation` to `BACKEND_SERVICES` and a Spanish description to `SERVICE_DESCRIPTIONS`. Verify: the
+- [x] 5.3 Add `recommendation` to `BACKEND_SERVICES` and a Spanish description to `SERVICE_DESCRIPTIONS`. Verify: the
   tests of 5.2 pass; `npx eslint .` and `npx tsc --noEmit` pass.
 - [ ] 5.4 [integration] Add to `tests/smoke/recommendation-checks.sh`: a `CLIENT` request through the gateway leaves a
   gateway, a `recommendation` and a `sales` line with the same correlation id (Req Calls to other services carry the

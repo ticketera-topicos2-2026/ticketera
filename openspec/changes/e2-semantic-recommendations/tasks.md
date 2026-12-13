@@ -340,7 +340,7 @@
   model provider, and the index fed by the public catalog API instead of domain events (SR-03, SR-04, SR-08; D-26,
   D-27); add it to the index in `docs/adr/README.md`. Verify: the links of `design.md` to ADR-0012 resolve, and the ADR
   is in the index.
-- [ ] 5.2 [unit] Update the Vitest tests of `checkServiceHealth` and `App` (red) so the status page shows four
+- [x] 5.2 [unit] Update the Vitest tests of `checkServiceHealth` and `App` (red) so the status page shows four
   services (Req The status page shows the health of every backend service - Scenarios: All services healthy; One
   service unhealthy; One service stopped). Verify: `docker compose run --rm frontend npx vitest run` fails.
 - [ ] 5.3 Add `recommendation` to `BACKEND_SERVICES` and a Spanish description to `SERVICE_DESCRIPTIONS`. Verify: the

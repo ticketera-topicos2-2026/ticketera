@@ -242,12 +242,13 @@ en poder recomendarse. Si `catalog` no responde, el índice queda como estaba. P
 ```bash
 docker compose rm --stop --force recommendation
 docker volume rm ticketera_ticketera-recommendation-index
-docker compose up -d --wait recommendation
+GEMINI_API_KEY= docker compose up -d --wait recommendation
 ```
 
-El prefijo `ticketera_` es el nombre del proyecto de Compose, que sale de la carpeta del clon. Lo único que no se
-recupera son los eventos que ya pasaron: `catalog` no los lista, y dejan de contar en el historial. Si después el
-gateway responde `502`, corré `docker compose restart gateway`.
+Con `GEMINI_API_KEY=` adelante, el índice se arma con los modelos falsos aunque haya una clave en `.env`. Para armarlo
+con Gemini, sacalo. El prefijo `ticketera_` es el nombre del proyecto de Compose, que sale de la carpeta del clon. Lo
+único que no se recupera son los eventos que ya pasaron: `catalog` no los lista, y dejan de contar en el historial. Si
+después el gateway responde `502`, corré `docker compose restart gateway`.
 
 **Qué se manda a Gemini.** Solo con una clave configurada:
 

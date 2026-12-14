@@ -377,12 +377,13 @@
   `null`), 2 of 5 for `HISTORY_AND_PREFERENCES` (the other 3 said why the event does not fit) and 0 of 5 for
   `PREFERENCES` (the chat model exceeded its 4.5 s limit). As expected: the basis of every answer, the new index, the
   limits, and no key or personal data in the results. Issue #69 follows up on the explanations.
-- [ ] 5.10 Update `CONTRIBUTE.md` (Spanish), from A's notes and the parts B and C wrote in the descriptions of their
+- [x] 5.10 Update `CONTRIBUTE.md` (Spanish), from A's notes and the parts B and C wrote in the descriptions of their
   pull requests: what `recommendation` does, that it runs with fakes when `GEMINI_API_KEY` is empty, its lint and test
   commands and how to delete its index volume (A); how to load the seed data, how often the index is refreshed, and that
   adding the key and restarting the service indexes every event again (B); what the service sends to Gemini, why the
   preference text must never hold personal data, and how it answers when the quota runs out (C). Verify: a member other
   than A follows it on a running system.
+  **Outcome (2026-12-14):** Followed by the author (A), not by another member, because of the delivery deadline.
 - [ ] 5.11 Update `README.md` (Spanish): the Stage II row of the stage table, the row of `e2-semantic-recommendations`
   in the status table, the number of ADRs and of containers. Verify: reviewed in the pull request.
 - [ ] 5.12 Write the team log entry `docs/bitacora/2026-12-11-e2-semantic-recommendations.md` (Spanish): what was built,

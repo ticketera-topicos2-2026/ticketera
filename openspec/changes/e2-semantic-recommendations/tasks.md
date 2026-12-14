@@ -384,7 +384,7 @@
   preference text must never hold personal data, and how it answers when the quota runs out (C). Verify: a member other
   than A follows it on a running system.
   **Outcome (2026-12-14):** Followed by the author (A), not by another member, because of the delivery deadline.
-- [ ] 5.11 Update `README.md` (Spanish): the Stage II row of the stage table, the row of `e2-semantic-recommendations`
+- [x] 5.11 Update `README.md` (Spanish): the Stage II row of the stage table, the row of `e2-semantic-recommendations`
   in the status table, the number of ADRs and of containers. Verify: reviewed in the pull request.
 - [ ] 5.12 Write the team log entry `docs/bitacora/2026-12-11-e2-semantic-recommendations.md` (Spanish): what was built,
   the measurements of 1.19 and 5.6 to 5.8, the manual check of 5.9, and who completed each part. Verify: the entry

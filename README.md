@@ -14,7 +14,7 @@ Test-Driven Development para la implementación.
 | B · Ariel Bulacio | `arielbulacio-coder` | Bitácora HTTP, observabilidad y catálogo de eventos |
 | C · Gustavo Futo | `gustavoandresfu` | Compra idempotente y esqueleto hexagonal de referencia |
 
-El informe de la Etapa I, con este mismo contenido en formato de documento, está en
+El informe del proyecto, que cubre las Etapas I y II, está en
 [Google Docs](https://docs.google.com/document/d/1OGfdbUqsDxVivWU2cEGKTJTtwcojpwHIAwakDU-zVvU/edit).
 
 ## Contenido
@@ -36,22 +36,23 @@ El informe de la Etapa I, con este mismo contenido en formato de documento, est�
 |---|---|
 | `ADMIN` | Opera la plataforma y carga el inventario de asientos en ventas |
 | `EVENT_OWNER` | Crea, edita y publica sus eventos |
-| `CLIENT` | Explora el catálogo público y compra entradas |
+| `CLIENT` | Explora el catálogo público, compra entradas y recibe recomendaciones |
 
 | Etapa | Alcance |
 |---|---|
-| **I** (entregada el 25/11/2026) | API gateway con identidad, bitácora HTTP con medición de tiempos, catálogo mínimo de eventos y compra idempotente, que resuelve la doble venta |
-| **II** | Pagos, recomendaciones y cache |
+| **I** (entregada el 29/11/2026) | API gateway con identidad, bitácora HTTP con medición de tiempos, catálogo mínimo de eventos y compra idempotente, que resuelve la doble venta |
+| **II** (entregada el 14/12/2026) | Recomendaciones semánticas según el historial de compras y las preferencias del cliente, con un modelo de lenguaje que las explica (RAG) y cache en memoria |
 | **III** | Colas de venta, devoluciones, búsqueda y prueba de estrés |
 
 En la Etapa I cuentan las APIs funcionales, los tests y los mockups. Las pantallas de React de cada feature quedan
-para después del 25/11, por decisión del equipo.
+para después de la Etapa I, por decisión del equipo. La Etapa II se limita a las recomendaciones (D-40 del
+[plan](docs/PLAN.md)): la pasarela de pagos y las pantallas de React siguen pendientes.
 
 ## 2. Estado del proyecto
 
-Las cuatro features del core de la Etapa I están en `main` con sus APIs, tests y mockups, sobre un esqueleto que
-levanta 10 contenedores con un solo comando. Hay 11 ADR (registros de decisiones de arquitectura) en
-[`docs/adr/`](docs/adr/README.md).
+Las cuatro features del core de la Etapa I, con sus APIs, tests y mockups, y las recomendaciones de la Etapa II, con
+su API y sus tests, están en `main`. Todo el sistema son 11 contenedores que se levantan con un solo comando. Hay 12
+ADR (registros de decisiones de arquitectura) en [`docs/adr/`](docs/adr/README.md).
 
 | Change de OpenSpec | Responsable | Qué entrega | Estado |
 |---|---|---|---|
@@ -60,17 +61,19 @@ levanta 10 contenedores con un solo comando. Hay 11 ADR (registros de decisiones
 | [`e1-request-log`](openspec/changes/e1-request-log/) | B | Una línea JSON por solicitud con duración y *correlation id*, recolección con Alloy, Loki y Grafana, ADR-0011 | 21 de 21 tareas |
 | [`e1-event-catalog`](openspec/changes/e1-event-catalog/) | B | API de gestión (borradores, edición con versión, publicación) y catálogo público | 20 de 22; faltan las pantallas |
 | [`e1-idempotent-purchase`](openspec/changes/e1-idempotent-purchase/) | C | Inventario de asientos, consulta de disponibles y compra idempotente con `Idempotency-Key`; ADR-0007 a 0009 | 22 de 24; faltan las pantallas |
+| [`e2-semantic-recommendations`](openspec/changes/e2-semantic-recommendations/) | A: servicio, plataforma e integración; B: índice y datos de prueba; C: historial de compras, recomendación y cache | Servicio `recommendation`, `GET /orders` en ventas y ADR-0012 | Completo; se archiva después de `project-bootstrap` |
 
-La última corrida completa sobre una base limpia dio: prueba de humo 161 de 161, tests de plataforma 54 de 54,
-aislamiento de bases 10 de 10, colecciones de Bruno de ventas 5 de 5, catálogo 13 de 13 y plataforma 2 de 2, y
-latencia p95 de 15 ms a través del gateway.
+La última corrida completa sobre una base limpia dio: prueba de humo 172 de 172, tests de plataforma 54 de 54,
+aislamiento de bases 11 de 11 y, con Bruno, ventas 11 de 11, catálogo 13 de 13, plataforma 2 de 2, datos de prueba 35
+de 35 y recomendaciones 10 de 10. Los tiempos p95 a través del gateway, medidos aparte en una máquina del equipo,
+fueron 61 ms para las recomendaciones guardadas en la cache, 14 ms para la lista de órdenes y 15 ms para el catálogo.
 
 ## 3. Arquitectura y tecnologías
 
-Cada servicio es un contenedor con su propia base lógica, y el único acceso a la API es el gateway: los servicios no
-publican puertos y ninguno lee la base de otro. El gateway valida cada token contra Keycloak antes de derivar la
-solicitud; los servicios solo autorizan por rol. Alloy, Loki y Grafana forman la observabilidad, en su propia red, y
-ningún servicio depende de ellos.
+Cada servicio es un contenedor con su propia base lógica, salvo `recommendation`, que guarda solo un índice que puede
+volver a armar. El único acceso a la API es el gateway: los servicios no publican puertos y ninguno lee la base de
+otro. El gateway valida cada token contra Keycloak antes de derivar la solicitud; los servicios solo autorizan por
+rol. Alloy, Loki y Grafana forman la observabilidad, en su propia red, y ningún servicio depende de ellos.
 
 ```mermaid
 flowchart LR
@@ -86,6 +89,7 @@ flowchart LR
         catalog["catalog<br/>FastAPI"]
         sales["sales<br/>FastAPI"]
         payments["payments<br/>FastAPI"]
+        recommendation["recommendation<br/>FastAPI<br/>índice de Chroma embebido"]
         database[("database<br/>PostgreSQL 18<br/>una base por servicio")]
     end
 
@@ -95,6 +99,8 @@ flowchart LR
         grafana["grafana · :3000"]
     end
 
+    gemini(["API de Gemini<br/>(opcional, con clave)"])
+
     user --> frontend
     user --> gateway
     user --> grafana
@@ -102,6 +108,10 @@ flowchart LR
     gateway --> catalog
     gateway --> sales
     gateway --> payments
+    gateway --> recommendation
+    recommendation -->|eventos publicados| catalog
+    recommendation -->|compras del usuario| sales
+    recommendation -.-> gemini
     identity --> database
     catalog --> database
     sales --> database
@@ -118,13 +128,44 @@ puertos del gateway (18080), el frontend (5173) y Grafana (3000).
 | `gateway` | NGINX 1.28 (imagen sin privilegios) | Rutas `/api/<servicio>/` sin versión, validación del token con `auth_request` contra `/userinfo`, CORS, *correlation id* y 502 si un servicio cae |
 | `identity` | Keycloak 26.8.2 (OAuth 2.0 y OIDC) | Realm `ticketera`, roles y usuarios de prueba; importa el realm al arrancar |
 | `catalog`, `sales`, `payments` | Python 3.13, FastAPI 0.121, SQLAlchemy 2 con Alembic, psycopg 3, uv; Ruff, mypy, import-linter y pytest | Arquitectura hexagonal (dominio, aplicación, infraestructura, API); contrato en `openapi.yaml` por servicio |
+| `recommendation` | Las mismas herramientas que los otros servicios, sin base de datos; Chroma 1.5 embebido; API de Gemini, opcional | Recomienda eventos por significado y explica cada uno (sección 3.1) |
 | `database` | PostgreSQL 18 (Alpine) | Una base y un rol por servicio, creados en el primer arranque |
 | `alloy`, `loki`, `grafana` | Grafana Alloy 1.22, Loki 3.7, Grafana 13.3 | Recolectan, guardan y muestran la bitácora de solicitudes |
-| Tests y CI | Bruno, tests de contrato, prueba de humo en bash, GitHub Actions | Corren dentro de Docker, igual en las máquinas y en la CI |
+| Tests | pytest, Vitest, tests de contrato, prueba de humo en bash y Bruno | Corren dentro de Docker. GitHub Actions ejecuta en cada PR y en cada push a `main` todos menos las colecciones de Bruno, que se corren a mano |
 
 Todas las imágenes están fijadas por digest, y los contenedores corren sin root y sin capacidades extra, salvo Alloy,
 que necesita leer el socket de Docker (excepción registrada en
 [ADR-0011](docs/adr/adr-0011-bitacora-http-y-observabilidad.md)).
+
+### 3.1 Cómo funciona `recommendation`
+
+El servicio combina una búsqueda por significado con un modelo de lenguaje que explica los resultados (RAG):
+
+1. **Indexa.** Lee los eventos publicados de la API pública de `catalog`, al arrancar y cada 60 segundos, y convierte
+   el texto de cada uno en un vector (*embedding*). Los guarda en un índice de Chroma que corre dentro del propio
+   servicio.
+2. **Consulta las compras.** Pide a `sales` las órdenes del cliente, con su mismo token.
+3. **Busca.** Elige hasta 5 eventos parecidos a los que compró, al texto que escribió o a las dos cosas. Nunca incluye
+   eventos que ya empezaron ni los que figuran en esas órdenes.
+4. **Explica.** Le pide al modelo una frase por evento. El modelo no puede agregar, quitar ni reordenar eventos.
+5. **Guarda el resultado** en la memoria durante 30 minutos. Una compra nueva o un cambio en el índice lo invalidan.
+
+El campo `basis` de la respuesta dice en qué se basa la lista:
+
+| `basis` | Cuándo aparece |
+|---|---|
+| `HISTORY` | El cliente tiene compras y no mandó texto |
+| `PREFERENCES` | Mandó un texto y no tiene compras |
+| `HISTORY_AND_PREFERENCES` | Tiene compras y mandó un texto: se alternan los resultados de las dos búsquedas |
+| `UPCOMING` | No tiene compras ni mandó texto: son los próximos eventos, sin explicación |
+
+Con una clave configurada, los vectores y las explicaciones son de Gemini. Sin ella, como en la CI, el servicio usa
+modelos falsos y deterministas: busca por palabras clave y explica con una frase fija. Si Gemini falla al explicar,
+los eventos llegan igual, sin explicación.
+
+Las decisiones y sus alternativas están en [ADR-0012](docs/adr/adr-0012-recomendaciones-semanticas.md); el contrato,
+en [`services/recommendation/openapi.yaml`](services/recommendation/openapi.yaml); las specs y el diseño, en el change
+[`e2-semantic-recommendations`](openspec/changes/e2-semantic-recommendations/).
 
 ## 4. Cómo levantarlo
 
@@ -143,16 +184,36 @@ dependencias del proyecto en su máquina: lint, tipos y tests también corren de
    cp .env.example .env
    ```
 
-2. Levantar y esperar a que los 10 contenedores estén sanos. La primera vez descarga las imágenes y Keycloak importa
+2. **Opcional: una clave gratuita de Gemini**, para que un modelo real busque y explique las recomendaciones. Sin ella
+   todo funciona igual, con explicaciones de una frase fija. Para usarla, entrar a
+   [Google AI Studio](https://aistudio.google.com/) con una cuenta de Google, elegir *Get API key*, crear una clave y
+   pegarla en el archivo `.env`, en la línea `GEMINI_API_KEY=`. No hay que subirla a Git ni compartirla.
+
+3. Levantar y esperar a que los 11 contenedores estén sanos. La primera vez descarga las imágenes y Keycloak importa
    el realm, así que tarda unos minutos.
 
    ```bash
    docker compose up -d --wait --wait-timeout 300
-   docker compose ps
    ```
 
-3. Comprobar que <http://127.0.0.1:18080/healthz> responde 200 y que la página de estado de
-   <http://localhost:5173> muestra los tres servicios en «Disponible».
+4. Comprobar los contenedores. El primer comando muestra el estado de cada uno; el segundo tiene que dar `11`:
+
+   ```bash
+   docker compose ps --format 'table {{.Service}}\t{{.Status}}'
+   docker compose ps --format '{{.Health}}' | grep -c '^healthy$'
+   ```
+
+   Si el único que falla es `alloy`, que junta los logs, alcanza con reiniciarlo. Ningún servicio depende de él:
+
+   ```bash
+   docker compose restart alloy
+   ```
+
+5. Comprobar que <http://127.0.0.1:18080/healthz> responde 200 y que la página de estado de
+   <http://localhost:5173> muestra los cuatro servicios en «Disponible».
+
+El catálogo empieza vacío. La sección 5.5 carga eventos de prueba; después hay que esperar unos 70 segundos, hasta que
+`recommendation` los lea en su próxima actualización.
 
 | Variable de `.env` | Para qué sirve |
 |---|---|
@@ -161,18 +222,20 @@ dependencias del proyecto en su máquina: lint, tipos y tests también corren de
 | `TEST_USER_*_PASSWORD` (4) | Contraseñas de los usuarios de prueba del realm |
 | `GRAFANA_ADMIN_USER` y `GRAFANA_ADMIN_PASSWORD` | Acceso a Grafana (sin acceso anónimo) |
 | `POSTGRES_PASSWORD` y `*_DB_PASSWORD` | Superusuario y un rol propio por base de cada servicio |
+| `GEMINI_API_KEY` | Opcional: clave de Gemini para `recommendation`. Vacía, el servicio usa modelos falsos |
 
 | Quiero… | Comando |
 |---|---|
 | Ver los logs de un servicio | `docker compose logs -f <servicio>` |
 | Detener sin borrar datos | `docker compose down` |
-| Empezar de cero (bases, realm y logs) | `docker compose down -v` |
+| Empezar de cero (borra bases, realm, índice y logs) | `docker compose down -v` |
+| Cargar eventos y compras de prueba | `tests/api/run.sh seed` |
 | Correr los tests de un servicio | `docker compose run --rm catalog pytest` |
-| Correr los tests de API con Bruno | `tests/api/run.sh catalog` (también `sales` y `platform`) |
+| Correr los tests de API con Bruno | `tests/api/run.sh catalog` (las demás, en la sección 6.2) |
 
 Si el gateway responde 502 después de recrear un servicio, `docker compose restart gateway` lo resuelve, porque NGINX
-resuelve las direcciones al arrancar. Si Alloy queda *unhealthy* en un arranque en frío,
-`docker compose restart alloy`; ningún servicio depende de él.
+resuelve las direcciones al arrancar. Otros problemas frecuentes, y cómo cambiar de modelos falsos a Gemini con el
+sistema ya levantado, están en [`CONTRIBUTE.md`](CONTRIBUTE.md).
 
 ## 5. Cómo usarlo
 
@@ -200,7 +263,7 @@ eventos. Sus contraseñas son las variables `TEST_USER_*_PASSWORD` de `.env`.
 | `test-admin` | `ADMIN` | Cargar el inventario de ventas y ver todos los eventos |
 | `test-event-owner` | `EVENT_OWNER` | Crear, editar y publicar sus eventos |
 | `test-other-event-owner` | `EVENT_OWNER` | Comprobar que un dueño no ve ni toca los eventos de otro (404) |
-| `test-client` | `CLIENT` | Consultar asientos y comprar entradas |
+| `test-client` | `CLIENT` | Consultar asientos, comprar entradas y pedir recomendaciones |
 
 ### 5.2 Cómo viaja una solicitud
 
@@ -212,7 +275,8 @@ eventos. Sus contraseñas son las variables `TEST_USER_*_PASSWORD` de `.env`.
 3. Con el token válido, deriva la solicitud al servicio por la red interna de Docker, junto con el *correlation id*.
 4. El servicio lee del token el usuario (`sub`) y sus roles, y autoriza la operación; si el rol no alcanza, responde
    403.
-5. El servicio trabaja solo con su propia base en PostgreSQL y responde. El gateway devuelve la respuesta con el
+5. El servicio trabaja solo con su propia base en PostgreSQL y responde. `recommendation` usa su índice y le pide las
+   compras a `sales`, con el mismo token y el mismo *correlation id*. El gateway devuelve la respuesta con el
    encabezado `X-Correlation-ID`.
 6. El gateway y el servicio escriben una línea JSON con el resultado y la duración; Alloy la recolecta y Loki la
    guarda.
@@ -236,8 +300,22 @@ token=$(curl -s --data-urlencode grant_type=password \
 unset password
 ```
 
-Para actuar con otro rol se cambia `username`, por ejemplo `test-client` para comprar. Cada solicitud lleva después
-el encabezado `Authorization: Bearer $token`.
+Para actuar con otro rol se cambia `username`, por ejemplo `test-admin` para cargar el inventario. Cada solicitud
+lleva después el encabezado `Authorization: Bearer $token`.
+
+Para `test-client` hay un atajo. Esta función toma su contraseña de `.env`, sin mostrarla ni cargar el resto del
+archivo, y deja el token en la misma variable `token`. Se define una vez por terminal, desde la raíz del repositorio:
+
+```bash
+pedir_token() {
+  token=$(sed -n 's/^TEST_USER_CLIENT_PASSWORD=//p' .env | tr -d '\r\n' |
+    curl -s --data-urlencode grant_type=password --data-urlencode client_id=ticketera-api-tests \
+      --data-urlencode username=test-client --data-urlencode scope=openid --data-urlencode password@- \
+      http://localhost:18080/auth/realms/ticketera/protocol/openid-connect/token |
+    sed -nE 's/.*"access_token":"([^"]+)".*/\1/p')
+  if [ -n "$token" ]; then echo "Token de test-client listo: dura 60 s"; else echo "No se pudo obtener el token"; fi
+}
+```
 
 ### 5.4 Recorrido de punta a punta
 
@@ -253,7 +331,7 @@ entrada. `<id>` es el id que devuelve la creación del evento. Los contratos com
    curl -s -X POST http://localhost:18080/api/catalog/manage/events \
      -H "Authorization: Bearer $token" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
      -H 'Content-Type: application/json' -d '{"title": "Recital de prueba", "type": "CONCERT",
-     "organizer_name": "GoPass", "starts_at": "2026-12-20T21:00:00-03:00",
+     "organizer_name": "GoPass", "starts_at": "2027-12-20T21:00:00-03:00",
      "venue": {"name": "Teatro Central", "city": "Córdoba"},
      "zones": [{"code": "PLATEA", "name": "Platea", "modality": "NUMBERED", "seat_count": 3}]}'
    ```
@@ -298,7 +376,108 @@ entrada. `<id>` es el id que devuelve la creación del evento. Los contratos com
 
 El mismo recorrido se corre de forma automática con Bruno (sección 6.2).
 
-### 5.5 Cómo ver la bitácora en Grafana
+### 5.5 Recomendaciones, paso a paso
+
+Cada bloque se puede copiar tal cual, en la misma terminal y desde la raíz del repositorio. Necesita la función
+`pedir_token` de la sección 5.3.
+
+1. **Cargar los datos de prueba** y esperar a que el servicio los indexe. Son 11 eventos publicados, con sus asientos,
+   y 2 compras de conciertos de rock de `test-client`. Se puede repetir sin duplicar nada.
+
+   ```bash
+   tests/api/run.sh seed
+   sleep 70
+   ```
+
+2. **Pedir recomendaciones sin texto.** Como `test-client` ya compró, se basan en su historial:
+
+   ```bash
+   pedir_token
+   curl -s http://localhost:18080/api/recommendation/recommendations -H "Authorization: Bearer $token" |
+     docker compose exec -T recommendation python -m json.tool --no-ensure-ascii
+   ```
+
+   La respuesta trae hasta 5 eventos, del más al menos parecido. Estos son los dos primeros, sin clave de Gemini:
+
+   ```json
+   {
+       "basis": "HISTORY",
+       "items": [
+           {
+               "event_id": "787cf968-d0fe-4d58-a5c2-6167a2798bc0",
+               "title": "Festival de Rock del Litoral",
+               "type": "FESTIVAL",
+               "starts_at": "2027-05-15T18:00:00Z",
+               "venue": {
+                   "name": "Parque de la Costa",
+                   "city": "Santa Fe"
+               },
+               "explanation": "Te puede interesar «Festival de Rock del Litoral», un festival."
+           },
+           {
+               "event_id": "5346077a-cdf2-46b2-8ca8-d17cc67a6d8a",
+               "title": "Jazz al Atardecer",
+               "type": "CONCERT",
+               "starts_at": "2027-03-20T21:00:00Z",
+               "venue": {
+                   "name": "Terraza del Club",
+                   "city": "Buenos Aires"
+               },
+               "explanation": "Te puede interesar «Jazz al Atardecer», un concierto."
+           }
+       ]
+   }
+   ```
+
+   Los dos conciertos comprados no aparecen. Con Gemini, la explicación del primero fue: «Este festival de rock es
+   ideal para ti, ya que has comprado entradas para eventos similares de rock anteriormente».
+
+3. **Pedirlas con un texto de preferencia**, de hasta 200 caracteres. Ahora `basis` es `HISTORY_AND_PREFERENCES` y la
+   lista alterna eventos de música y obras de teatro. El texto llega a Gemini si hay una clave: no debe llevar datos
+   personales.
+
+   ```bash
+   pedir_token
+   curl -s -G http://localhost:18080/api/recommendation/recommendations -H "Authorization: Bearer $token" \
+     --data-urlencode 'preference_text=Me gusta el teatro clásico' |
+     docker compose exec -T recommendation python -m json.tool --no-ensure-ascii
+   ```
+
+4. **Comprar el primer evento recomendado.** El bloque toma su id de la lista y compra el asiento `PLATEA-1`. Responde
+   con la orden `CONFIRMED`:
+
+   ```bash
+   pedir_token
+   evento=$(curl -s http://localhost:18080/api/recommendation/recommendations -H "Authorization: Bearer $token" |
+     grep -o '"event_id":"[^"]*"' | head -n 1 | cut -d '"' -f 4)
+   curl -s -X POST "http://localhost:18080/api/sales/events/$evento/orders" \
+     -H "Authorization: Bearer $token" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+     -H 'Content-Type: application/json' -d '{"seat_ids": ["PLATEA-1"]}'; echo
+   ```
+
+5. **Pedirlas de nuevo.** El evento comprado ya no está, aunque la respuesta anterior estuviera en la cache: el
+   servicio consulta las compras en cada pedido. El último comando tiene que dar `0`:
+
+   ```bash
+   pedir_token
+   curl -s http://localhost:18080/api/recommendation/recommendations -H "Authorization: Bearer $token" |
+     grep -c "$evento"
+   ```
+
+Para ver `PREFERENCES` y `UPCOMING` hace falta un cliente sin compras. Con `sales` detenido, el servicio recomienda
+como si no las hubiera:
+
+```bash
+docker compose stop sales
+pedir_token
+curl -s http://localhost:18080/api/recommendation/recommendations -H "Authorization: Bearer $token" |
+  grep -o '"basis":"[^"]*"'
+curl -s -G http://localhost:18080/api/recommendation/recommendations -H "Authorization: Bearer $token" \
+  --data-urlencode 'preference_text=Me gusta el teatro clásico' | grep -o '"basis":"[^"]*"'
+docker compose start sales
+```
+
+### 5.6 Cómo ver la bitácora en Grafana
 
 1. Entrar a <http://localhost:3000> con `GRAFANA_ADMIN_USER` y `GRAFANA_ADMIN_PASSWORD` de `.env`; no hay acceso
    anónimo.
@@ -313,7 +492,7 @@ El mismo recorrido se corre de forma automática con Bruno (sección 6.2).
 Las líneas nunca llevan tokens, encabezados, cuerpos ni el query string, y registran la plantilla de la ruta
 (`/events/{event_id}/orders`), no la ruta pedida. Loki las guarda 7 días.
 
-### 5.6 Respuestas de error
+### 5.7 Respuestas de error
 
 | Código | Quién responde | Cuándo |
 |---|---|---|
@@ -322,12 +501,24 @@ Las líneas nunca llevan tokens, encabezados, cuerpos ni el query string, y regi
 | 403 | Servicio | El rol no alcanza, por ejemplo un `CLIENT` que carga inventario |
 | 404 | Servicio | El recurso no existe, no está publicado o pertenece a otro usuario |
 | 409 | Servicio | Asiento ya vendido, inventario ya cargado o versión vieja al editar |
-| 422 | Servicio | Datos inválidos, publicar sin zonas o con fecha pasada, o la misma clave con otro cuerpo |
+| 422 | Servicio | Datos inválidos, publicar sin zonas o con fecha pasada, la misma clave con otro cuerpo, o un texto de preferencia de más de 200 caracteres |
 | 502 | Gateway | Keycloak o el servicio no responden |
+| 503 | Servicio | `recommendation` no puede leer su índice |
+
+### 5.8 Limitaciones conocidas
+
+- **Explicaciones de Gemini:** pueden faltar algunas o decir por qué un evento no encaja. La lista de eventos no
+  cambia ([#69](https://github.com/ticketera-topicos2-2026/ticketera/issues/69)).
+- **`sales` sin responder:** se puede recomendar un evento que el cliente ya compró (NEG-008 de
+  [ADR-0012](docs/adr/adr-0012-recomendaciones-semanticas.md)).
+- **Cuota gratuita de Gemini:** indexar usa una solicitud por evento, con un máximo de 100 por minuto y 1000 por día.
+  Al agotarse, los eventos nuevos esperan y las explicaciones llegan en `null` ([todos
+  los límites](openspec/changes/e2-semantic-recommendations/design.md#open-questions)).
 
 ## 6. Pruebas
 
-Todas las pruebas corren dentro de contenedores, igual en las máquinas del equipo y en la CI.
+Todas las pruebas corren dentro de contenedores. La CI ejecuta en cada pull request y en cada push a `main` los tests
+de cada servicio, la prueba de humo y el aislamiento de las bases; las colecciones de Bruno se corren a mano.
 
 ### 6.1 Tests de cada servicio
 
@@ -337,7 +528,14 @@ docker compose run --rm catalog bin/lint   # Ruff e import-linter
 docker compose run --rm catalog mypy       # tipos
 ```
 
-Lo mismo vale para `sales`. `payments` es por ahora un esqueleto con `/health` y llega con la Etapa II.
+Lo mismo vale para `sales` y `recommendation`, cuyos tests no necesitan la clave de Gemini. `payments` es un esqueleto
+con `/health`: la pasarela de pagos quedó fuera de la Etapa II (D-40) y sigue pendiente.
+
+Para correr solo los tests de contrato, que comparan cada `openapi.yaml` con la API que genera el servicio:
+
+```bash
+docker compose run --rm recommendation pytest tests/test_openapi_contract.py
+```
 
 ### 6.2 Tests de API con Bruno
 
@@ -348,28 +546,37 @@ Node, así que no hace falta instalar Bruno ni Postman. Antes de empezar pide to
 para los cuatro usuarios de prueba, con las contraseñas de `.env`.
 
 La colección de ventas usa un id de evento (`ev-smoke-1`) y claves de idempotencia fijos, así que pasa una sola vez
-sobre una base recién creada. `docker compose down -v` borra los datos locales.
+sobre una base recién creada. Para correr todas desde cero (`docker compose down -v` borra los datos locales):
 
 ```bash
-docker compose down -v && docker compose up -d --wait
+docker compose down -v && docker compose up -d --wait --wait-timeout 300
 tests/api/run.sh sales
 tests/api/run.sh catalog
 tests/api/run.sh platform
+tests/api/run.sh seed
+tests/api/run.sh recommendation
 ```
+
+`recommendation` va siempre después de `seed`, y espera hasta 40 segundos a que los eventos estén indexados. Cada
+corrida compra un evento, así que una base limpia que solo tiene los datos de `seed` alcanza para 9 corridas; cada
+compra hecha a mano en la sección 5.5 usa una. Cuando no quedan eventos, la colección lo avisa: para seguir hay que
+empezar de cero, o correr `tests/api/run.sh catalog`, que publica un evento más, y esperar un minuto.
 
 El comando termina con código 0 si pasan todos los pedidos y sus comprobaciones; si no puede obtener un token, se
 detiene y nombra el usuario.
 
 | Colección | Pedidos | Qué comprueba |
 |---|---|---|
-| `sales` | 5 | Carga del inventario, asientos disponibles, compra, reintento con la misma clave (misma orden) y compra del mismo asiento (409) |
+| `sales` | 11 | Carga del inventario, asientos disponibles, compra, reintento con la misma clave (misma orden), compra del mismo asiento (409) y lista de órdenes propias, con sus permisos |
 | `catalog` | 13 | Creación del borrador y reintentos con la misma clave, permisos (403 a un cliente, 404 a otro dueño, 401 sin token), edición con versión actual y vieja, publicación, catálogo público y detalle con asientos |
 | `platform` | 2 | El gateway agrega un *correlation id* a cada pedido y reemplaza el que manda el cliente |
+| `seed` | 35 | Carga los datos de prueba: 11 eventos publicados con su inventario y 2 compras de `test-client` |
+| `recommendation` | 10 | Contrato de la respuesta, permisos (403 y 401), límite de 200 caracteres (422) y que un evento comprado deja de recomendarse |
 
 ### 6.3 Prueba de humo y tests de plataforma
 
-La prueba de humo levanta todo y prueba cada servicio a través del gateway; necesita `curl` 8.1 o posterior en el
-host.
+La prueba de humo prueba cada servicio a través del gateway, con el sistema levantado; necesita `curl` 8.1 o posterior
+en el host. No borra los datos.
 
 ```bash
 export COMPOSE_FILE=docker-compose.yml:tests/smoke/compose.echo.yml
@@ -377,11 +584,15 @@ docker compose up -d --wait --wait-timeout 300
 tests/smoke/smoke-test.sh --require-echo
 tests/platform/database-isolation.sh
 docker compose down
-unset COMPOSE_FILE
 ```
 
 `tests/smoke/compose.echo.yml` agrega un contenedor `echo` para las pruebas de reenvío de encabezados; nunca forma
-parte del sistema real.
+parte del sistema real. Para volver al sistema normal, sin ese contenedor:
+
+```bash
+unset COMPOSE_FILE
+docker compose up -d --wait
+```
 
 ## 7. Flujo de OpenSpec
 
@@ -436,10 +647,10 @@ exige doble factor de autenticación (2FA) a sus miembros y agrupa a los tres en
    pero aprueba una persona.
 5. **Integración**: con la aprobación y la CI en verde, integra el autor del PR.
 
-La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) corre en GitHub Actions dentro de Docker Compose, con
-las acciones fijadas por SHA y un token de solo lectura. El avance diario se registra en
-[`docs/bitacora/`](docs/bitacora/README.md), con la evidencia de cada tarea en `docs/bitacora/evidencia/`. La guía
-completa para contribuir está en [`CONTRIBUTE.md`](CONTRIBUTE.md).
+La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) corre en cada pull request y en cada push a `main`, en
+GitHub Actions y dentro de Docker Compose, con las acciones fijadas por SHA y un token de solo lectura. El avance
+diario se registra en [`docs/bitacora/`](docs/bitacora/README.md), con la evidencia de cada tarea en
+`docs/bitacora/evidencia/`. La guía completa para contribuir está en [`CONTRIBUTE.md`](CONTRIBUTE.md).
 
 ## 9. Herramientas de IA y entornos
 
@@ -470,7 +681,8 @@ ticketera/
 ├── services/
 │   ├── catalog/                   # FastAPI, arquitectura hexagonal
 │   ├── sales/
-│   └── payments/
+│   ├── payments/
+│   └── recommendation/            # Recomendaciones: índice de Chroma y Gemini
 ├── infra/                         # database, gateway (NGINX), keycloak (realm) y observability
 ├── docs/
 │   ├── PLAN.md                    # Plan del proyecto y decisiones
@@ -478,9 +690,9 @@ ticketera/
 │   ├── bitacora/                  # Bitácora del equipo y evidencias
 │   └── mockups/                   # Mockups de identidad, catálogo y ventas
 ├── tests/
-│   ├── api/                       # Colecciones de Bruno, una por servicio
+│   ├── api/                       # Colecciones de Bruno y datos de prueba
 │   ├── platform/                  # Tests de la plataforma (realm, bitácora, aislamiento)
-│   └── smoke/                     # Prueba de humo
+│   └── smoke/                     # Prueba de humo y mediciones de tiempos
 ├── scripts/                       # Verificaciones auxiliares
 ├── docker-compose.yml
 ├── .env.example

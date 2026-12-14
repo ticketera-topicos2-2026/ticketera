@@ -356,7 +356,7 @@
   `CLIENT` buys a recommended event, asks again and no longer gets it (Req Past and already bought events are never
   recommended - Scenario: Event bought after a cached result). Verify: `tests/api/run.sh seed` and
   `tests/api/run.sh recommendation` pass.
-- [ ] 5.6 [manual] Write `tests/smoke/measure-recommendation-latency.sh`, like `measure-catalog-latency.sh`, and run it:
+- [x] 5.6 [manual] Write `tests/smoke/measure-recommendation-latency.sh`, like `measure-catalog-latency.sh`, and run it:
   10 warm-up and 100 sequential equal requests as the `CLIENT` test user (Req Cached recommendations are answered
   quickly - Scenario: Cached latency measured on a development machine, 95th percentile at most 500 ms). Verify: the
   95th percentile and the machine are recorded in the team log.

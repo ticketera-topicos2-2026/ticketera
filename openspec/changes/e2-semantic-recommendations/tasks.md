@@ -376,7 +376,7 @@
   **Outcome (2026-12-14): the explanations did not meet the goal.** Fitting ones: 1 of 5 for `HISTORY` (the other 4 were
   `null`), 2 of 5 for `HISTORY_AND_PREFERENCES` (the other 3 said why the event does not fit) and 0 of 5 for
   `PREFERENCES` (the chat model exceeded its 4.5 s limit). As expected: the basis of every answer, the new index, the
-  limits, and no key or personal data in the results. An issue follows up on the explanations.
+  limits, and no key or personal data in the results. Issue #69 follows up on the explanations.
 - [ ] 5.10 Update `CONTRIBUTE.md` (Spanish), from A's notes and the parts B and C wrote in the descriptions of their
   pull requests: what `recommendation` does, that it runs with fakes when `GEMINI_API_KEY` is empty, its lint and test
   commands and how to delete its index volume (A); how to load the seed data, how often the index is refreshed, and that

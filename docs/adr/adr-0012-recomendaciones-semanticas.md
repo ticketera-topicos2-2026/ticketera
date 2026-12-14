@@ -111,6 +111,12 @@ Hechos que enmarcan la decisión:
   publica, o sus condiciones.
 - **NEG-007**: El texto de preferencia es libre: un `CLIENT` puede escribir datos personales, y el servicio los
   enviaría a Google. Se mitiga con la advertencia de `CONTRIBUTE.md` y usando solo usuarios de prueba.
+- **NEG-008**: **Limitación conocida:** si `sales` falla o no responde en 2 segundos, se puede recomendar un evento que
+  el `CLIENT` ya compró. La spec `event-recommendations` lo acepta: sin `sales`, el servicio recomienda como si no
+  hubiera órdenes («Recommendations work without sales», escenario «Sales stopped, with preference text»), y solo
+  excluye los eventos de las órdenes que `sales` informa («Past and already bought events are never recommended»,
+  escenario «Event already bought»). El resultado no se guarda en la cache, así que el pedido siguiente con `sales`
+  disponible vuelve a excluir el evento. Se observó en la tarea 5.9.
 
 ## Confirmation
 

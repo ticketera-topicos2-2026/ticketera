@@ -370,6 +370,12 @@ a purchase and needs no idempotency key or migration. `recommendation` changes n
   embedding model changes, because the catalog no longer lists them] → The service falls back to the remaining history,
   the preference text or the next events. Future fix: read them from the catalog's event detail endpoint, which still
   returns them.
+- [**Known limitation:** when `sales` fails or does not answer within its 2 seconds, an event that the `CLIENT` already
+  bought can be recommended] → Accepted by the spec `event-recommendations`. Without `sales`, the service recommends as
+  if the `CLIENT` had no orders (Req Recommendations work without sales - Scenario: Sales stopped, with preference
+  text), and only the events in the orders that `sales` reports are excluded (Req Past and already bought events are
+  never recommended - Scenario: Event already bought). The result is not cached, so the next request with `sales`
+  working excludes the event again. Observed in task 5.9.
 - [Chroma installs large packages it does not need here, such as `onnxruntime` and `kubernetes`] → A measures image
   size, memory and CI time in the skeleton pull request, before B and C build on it.
 - [The gateway waits for `recommendation` to be healthy, so a broken image stops the whole system from starting] → The

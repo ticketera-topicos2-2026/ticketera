@@ -360,7 +360,7 @@
   10 warm-up and 100 sequential equal requests as the `CLIENT` test user (Req Cached recommendations are answered
   quickly - Scenario: Cached latency measured on a development machine, 95th percentile at most 500 ms). Verify: the
   95th percentile and the machine are recorded in the team log.
-- [ ] 5.7 [manual] Write `tests/smoke/measure-sales-orders-latency.sh`, which gives a `CLIENT` 100 orders with fixed
+- [x] 5.7 [manual] Write `tests/smoke/measure-sales-orders-latency.sh`, which gives a `CLIENT` 100 orders with fixed
   idempotency keys, and run it: 10 warm-up and 100 sequential `GET /api/sales/orders?limit=100` (Req The order list is
   answered quickly - Scenario: Latency measured on a development machine, 95th percentile at most 300 ms). Verify: the
   95th percentile and the machine are recorded in the team log.

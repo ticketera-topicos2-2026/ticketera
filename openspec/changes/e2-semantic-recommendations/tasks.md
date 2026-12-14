@@ -386,7 +386,7 @@
   **Outcome (2026-12-14):** Followed by the author (A), not by another member, because of the delivery deadline.
 - [x] 5.11 Update `README.md` (Spanish): the Stage II row of the stage table, the row of `e2-semantic-recommendations`
   in the status table, the number of ADRs and of containers. Verify: reviewed in the pull request.
-- [ ] 5.12 Write the team log entry `docs/bitacora/2026-12-11-e2-semantic-recommendations.md` (Spanish): what was built,
+- [x] 5.12 Write the team log entry `docs/bitacora/2026-12-11-e2-semantic-recommendations.md` (Spanish): what was built,
   the measurements of 1.19 and 5.6 to 5.8, the manual check of 5.9, and who completed each part. Verify: the entry
   exists and follows the template of `docs/bitacora/README.md`.
 - [ ] 5.13 Check the whole change: `openspec validate e2-semantic-recommendations --strict` passes, coverage of

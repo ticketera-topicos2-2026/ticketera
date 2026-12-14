@@ -1,0 +1,38 @@
+meta {
+  name: Initialize the inventory of the recommended event
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{salesUrl}}/events/{{recommendedEventId}}/inventory
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "seats": [
+      {
+        "seat_id": "GENERAL-1",
+        "category": "GENERAL",
+        "price_centavos": 1000000
+      }
+    ]
+  }
+}
+
+tests {
+  test("initializes the inventory, or finds it initialized", function () {
+    expect([201, 409]).to.include(res.status);
+  });
+}
+
+docs {
+  Setup of test 09. The events of the seed have their inventory already, so they answer 409 and do not change. An
+  event published by another collection has none, and gets one seat.
+}

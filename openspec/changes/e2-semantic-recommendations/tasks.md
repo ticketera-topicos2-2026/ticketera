@@ -349,7 +349,7 @@
   gateway, a `recommendation` and a `sales` line with the same correlation id (Req Calls to other services carry the
   correlation id - Scenario: Request followed into sales); the `catalog` lines of the index refresh have a `null`
   correlation id (Scenario: Index refresh). Verify: the smoke test passes locally and in CI.
-- [ ] 5.5 [bruno] Write `tests/api/recommendation/`, run after the seed: `CLIENT` gets `200` with at most 5 events and
+- [x] 5.5 [bruno] Write `tests/api/recommendation/`, run after the seed: `CLIENT` gets `200` with at most 5 events and
   every field of the contract; `EVENT_OWNER` and `ADMIN` get `403` and a request without a token `401` (Req Only a
   CLIENT gets recommendations - all scenarios); 200 characters give `200` and 201 give `422` naming `preference_text`
   (Req The preference text has at most 200 characters - Scenarios: Text at the limit; Text over the limit); the

@@ -1,0 +1,24 @@
+meta {
+  name: EVENT_OWNER is forbidden
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{recommendationUrl}}/recommendations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{ownerToken}}
+}
+
+assert {
+  res.status: eq 403
+}
+
+docs {
+  Req: Only a CLIENT gets recommendations.
+  Scenario: EVENT_OWNER.
+}

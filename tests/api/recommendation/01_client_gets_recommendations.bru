@@ -1,0 +1,98 @@
+meta {
+  name: CLIENT gets recommendations
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{recommendationUrl}}/recommendations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{clientToken}}
+}
+
+script:pre-request {
+  // The index reads the catalog every 60 s, so right after the seed it may not hold the bought events yet. Wait
+  // until it does, for at most 40 s: the tokens of the run last 60 s.
+  const deadline = Date.now() + 40000;
+  let ready = false;
+  while (!ready && Date.now() < deadline) {
+    try {
+      const answer = await bru.sendRequest({
+        method: "GET",
+        url: `${bru.getEnvVar("recommendationUrl")}/recommendations`,
+        headers: { Authorization: `Bearer ${bru.getEnvVar("clientToken")}` },
+        timeout: 10000,
+      });
+      ready = answer.data.basis === "HISTORY" && answer.data.items.length > 0;
+    } catch (error) {
+      ready = false;
+    }
+    if (!ready) {
+      await bru.sleep(2000);
+    }
+  }
+}
+
+script:post-response {
+  // Tests 07 to 10 buy the last event of this list. When the list is empty or is not based on the orders of the
+  // seed, stop the run instead of buying.
+  if (res.status === 200 && res.body.basis === "HISTORY" && res.body.items.length > 0) {
+    bru.setVar("recommendedEventId", res.body.items[res.body.items.length - 1].event_id);
+  } else {
+    bru.runner.stopExecution();
+  }
+}
+
+tests {
+  test("answers 200", function () {
+    expect(res.status).to.equal(200);
+  });
+
+  test("the list is based on the orders of the seed", function () {
+    expect(
+      res.body.basis,
+      "no bought event is in the index: run tests/api/run.sh seed, wait 60 s and run this collection again"
+    ).to.equal("HISTORY");
+  });
+
+  test("the list has between 1 and 5 events", function () {
+    expect(
+      res.body.items,
+      "the CLIENT test user already bought every event: run tests/api/run.sh catalog, which publishes one more, wait 60 s and run this collection again"
+    ).to.be.an("array").that.is.not.empty;
+    expect(res.body.items.length).to.be.at.most(5);
+  });
+
+  test("the list and its events have every field of the contract", function () {
+    expect(res.body).to.have.all.keys("basis", "items");
+    for (const item of res.body.items) {
+      expect(item).to.have.all.keys("event_id", "title", "type", "starts_at", "venue", "explanation");
+      for (const field of ["event_id", "title", "type"]) {
+        expect(item[field], field).to.be.a("string").that.is.not.empty;
+      }
+      expect(Date.parse(item.starts_at), "starts_at").to.be.above(Date.now());
+      expect(item.venue).to.have.all.keys("name", "city");
+      expect(item.venue.name, "venue.name").to.be.a("string").that.is.not.empty;
+      expect(item.venue.city, "venue.city").to.be.a("string").that.is.not.empty;
+      // Null when the chat model fails. Its text depends on the model, so it is not checked.
+      expect(item.explanation === null || typeof item.explanation === "string", "explanation").to.equal(true);
+    }
+  });
+}
+
+docs {
+  Req: Only a CLIENT gets recommendations.
+  Scenario: CLIENT.
+  Req: A CLIENT gets a short list of recommended events.
+
+  Run tests/api/run.sh seed first: the CLIENT test user needs its two orders.
+
+  Every run of this collection buys one recommended event (test 09), and nothing returns it. A clean database with
+  only the seed has 9 events to buy, so it allows 9 runs. To start again, delete every volume of the system with
+  "docker compose down -v", start it with "docker compose up -d --wait" and run the seed. To keep the data, run
+  tests/api/run.sh catalog instead, which publishes one more event.
+}

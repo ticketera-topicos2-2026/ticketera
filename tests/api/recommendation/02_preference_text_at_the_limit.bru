@@ -1,0 +1,28 @@
+meta {
+  name: Preference text at the limit
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{recommendationUrl}}/recommendations?preference_text={{preferenceText}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{clientToken}}
+}
+
+script:pre-request {
+  bru.setVar("preferenceText", "a".repeat(200));
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Req: The preference text has at most 200 characters.
+  Scenario: Text at the limit.
+}

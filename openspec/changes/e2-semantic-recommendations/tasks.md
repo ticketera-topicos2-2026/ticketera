@@ -389,7 +389,7 @@
 - [x] 5.12 Write the team log entry `docs/bitacora/2026-12-11-e2-semantic-recommendations.md` (Spanish): what was built,
   the measurements of 1.19 and 5.6 to 5.8, the manual check of 5.9, and who completed each part. Verify: the entry
   exists and follows the template of `docs/bitacora/README.md`.
-- [ ] 5.13 Check the whole change: `openspec validate e2-semantic-recommendations --strict` passes, coverage of
+- [x] 5.13 Check the whole change: `openspec validate e2-semantic-recommendations --strict` passes, coverage of
   `domain` and `application` is at least 80 % in `recommendation` and `sales` (D-18), and every task above is checked.
   Verify: the command output and the coverage reports are in the pull request description.
 

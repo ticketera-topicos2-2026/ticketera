@@ -390,5 +390,21 @@ Seed data uses fixed idempotency keys and fixed dates in 2027, so running it twi
 
 ## Open Questions
 
-- Google does not publish the free-tier request limits; the team reads them in AI Studio. They can change the batch size
-  or the refresh interval, not the design.
+None. The one this section had, whether the free-tier limits of Gemini change the batch size or the refresh interval,
+was closed on 2026-12-14: both stay, at 20 events and 60 seconds (tasks 5.8 and 5.9).
+
+Google does not publish the limits, so the team read them in AI Studio:
+
+| Model | Requests per minute | Tokens per minute | Requests per day |
+| --- | --- | --- | --- |
+| `gemini-embedding-2` | 100 | 30,000 | 1,000 |
+| `gemini-3.5-flash-lite` | 15 | 250,000 | 500 |
+
+- Every text counts as one request, also inside a batch, so the limit that matters is 100 texts per minute, not the
+  batch size. One refresh embeds up to 100 new events, and up to about 200 fit in the 2 minutes of the spec.
+- Measured with 112 events and an empty index: the first refresh embedded 100, the next one the other 12, and the index
+  was complete 68.3 seconds after the service became healthy.
+- Not measured, but it follows from the limit: any other text in the same minute, such as a preference text, makes the
+  fifth batch exceed it. The whole batch waits for the next refresh, so the first one embeds only 80 events.
+- Indexing those 112 events again uses about 11 % of the daily requests, and every preference text that is not cached
+  uses one more.

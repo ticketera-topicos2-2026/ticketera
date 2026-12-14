@@ -364,15 +364,19 @@
   idempotency keys, and run it: 10 warm-up and 100 sequential `GET /api/sales/orders?limit=100` (Req The order list is
   answered quickly - Scenario: Latency measured on a development machine, 95th percentile at most 300 ms). Verify: the
   95th percentile and the machine are recorded in the team log.
-- [ ] 5.8 [manual] With 100 published events, delete the index volume, start the service and time how long the index
+- [x] 5.8 [manual] With 100 published events, delete the index volume, start the service and time how long the index
   takes to hold the 100 events after the service becomes healthy, counted inside the container, with the fakes and
   with a real key (Req The index is built at startup - Scenario: First start, within 2 minutes). Verify: both times
   are recorded in the team log.
-- [ ] 5.9 [manual] With a real `GEMINI_API_KEY` only in `.env`: after a restart the events are indexed again with the
+- [x] 5.9 [manual] With a real `GEMINI_API_KEY` only in `.env`: after a restart the events are indexed again with the
   new model (Req Embeddings of different models are never mixed - Scenario: Model key added to a development
   environment); the `CLIENT` test user gets fitting Spanish explanations for `HISTORY`, `PREFERENCES` and
   `HISTORY_AND_PREFERENCES`; read the free-tier limits in AI Studio and confirm the batch size and the refresh interval
   (design, Open Questions). Verify: the results are recorded in the team log, without the key or any personal data.
+  **Outcome (2026-12-14): the explanations did not meet the goal.** Fitting ones: 1 of 5 for `HISTORY` (the other 4 were
+  `null`), 2 of 5 for `HISTORY_AND_PREFERENCES` (the other 3 said why the event does not fit) and 0 of 5 for
+  `PREFERENCES` (the chat model exceeded its 4.5 s limit). As expected: the basis of every answer, the new index, the
+  limits, and no key or personal data in the results. An issue follows up on the explanations.
 - [ ] 5.10 Update `CONTRIBUTE.md` (Spanish), from A's notes and the parts B and C wrote in the descriptions of their
   pull requests: what `recommendation` does, that it runs with fakes when `GEMINI_API_KEY` is empty, its lint and test
   commands and how to delete its index volume (A); how to load the seed data, how often the index is refreshed, and that

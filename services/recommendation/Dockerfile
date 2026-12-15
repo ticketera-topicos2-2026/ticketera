@@ -36,6 +36,6 @@ RUN uv sync --frozen --no-cache
 COPY --chown=app:app . .
 
 EXPOSE 8000
-# One worker: the index and the cache belong to a single process, the only writer of the index (SR-03).
+# One worker: the index belongs to a single process, its only writer (SR-03).
 # --no-access-log: the request log middleware writes the only line per request (e1-request-log, RL-10).
 CMD ["uvicorn", "recommendation.api.main:app", "--app-dir", "src", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]

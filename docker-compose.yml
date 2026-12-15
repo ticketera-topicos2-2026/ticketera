@@ -279,8 +279,8 @@ services:
     environment:
       # Optional: when it is empty or missing, the service uses deterministic fake models (SR-09).
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      # The cache of results and embeddings (e2-cache-strategy, CS-01).
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (copy .env.example to .env)}@redis:6379/0
+      # The cache of results and embeddings (e2-cache-strategy, CS-01). The host is the alias of redis below.
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (copy .env.example to .env)}@redis.internal:6379/0
     volumes:
       - ./services/recommendation:/app
       # Embedded index, outside the bind mount; the image creates the folder owned by its non-root user, so the
@@ -327,7 +327,12 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (copy .env.example to .env)}
     networks:
-      - cache
+      cache:
+        # Do not remove it as redundant with the service name. While this container is stopped, looking up "redis"
+        # took 4 s in Docker Desktop, and "redis.internal", with a dot, fails at once. Each slow lookup holds a
+        # thread of recommendation, and its calls to sales wait for a free one.
+        aliases:
+          - redis.internal
     mem_limit: 64m
     security_opt:
       - no-new-privileges:true

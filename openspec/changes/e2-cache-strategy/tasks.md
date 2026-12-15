@@ -46,9 +46,13 @@
   service - Scenario: Service restarted between two equal requests, and Req The cache stores no credentials or plain
   preference text - Scenario: Content of the cache after a request. Test the composition with and without `REDIS_URL`
   (CS-08). Verify: the new tests fail for the expected reason.
-- [ ] 1.5 Implement the Redis adapter in `infrastructure/` (CS-04, CS-06) and choose it in `api/main.py` when
-  `REDIS_URL` is set. Add `redis` to the modules that the domain must not import, in `.importlinter`. Verify: the tests
-  of 1.4 pass, with `bin/lint` and `mypy`.
+- [x] 1.5 Implement the Redis adapter in `infrastructure/` (CS-04, CS-06) and choose it in `api/main.py` when
+  `REDIS_URL` is set. Set the client to make no retries, and close its connections when the service stops, in
+  `api/app.py`. Add `redis` to the modules that the domain must not import, in `.importlinter`. Give the container the
+  alias `redis.internal` in `docker-compose.yml`, use it in `REDIS_URL` and add it to design, Platform Changes: with
+  `redis` stopped, its name without a dot takes 4 s to fail and delays other lookups. Correct the comment of the
+  `Dockerfile`: only the index belongs to a single process. Verify: the tests of 1.4 pass, with `bin/lint` and `mypy`;
+  with `redis` stopped and 40 simultaneous requests, an unrelated lookup no longer waits.
 - [ ] 1.6 Add one check to `tests/smoke/recommendation-checks.sh`: a repeated request of the `CLIENT` test user raises
   `keyspace_hits` of `redis` (Req Repeated requests reuse the cached result - Scenario: Cache hit). It runs after the
   index refresh check, so a new index version does not cause a miss, and never prints the password. Verify: it passes

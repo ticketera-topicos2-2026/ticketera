@@ -131,6 +131,7 @@ sequenceDiagram
 | Password | `REDIS_PASSWORD`, required in `.env`, with a placeholder in `.env.example`. The container reads it from its environment |
 | Healthcheck | Compares the answer of `redis-cli ping` with `PONG`, because `redis-cli` exits with 0 even when authentication fails |
 | Network | `cache`, which joins only `redis` and `recommendation`. No published port |
+| Host name | The alias `redis.internal`, used in `REDIS_URL`. With the container stopped, looking up `redis` took 4 s in Docker Desktop, and the 0.2 s limit does not stop a lookup: it keeps a thread of the process busy, so under load the calls to `sales` wait too. A name with a dot fails in less than 0.1 s |
 | `recommendation` | `REDIS_URL` with the password, like the `DATABASE_URL` of the other services; also joins `cache`; `depends_on` with `service_started` |
 
 If `redis` is unhealthy, `docker compose up --wait` still fails and names it, but every other container runs. That

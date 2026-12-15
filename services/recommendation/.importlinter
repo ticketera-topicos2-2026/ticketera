@@ -23,3 +23,4 @@ forbidden_modules =
     pydantic
     chromadb
     httpx
+    redis

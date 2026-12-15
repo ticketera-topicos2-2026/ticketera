@@ -99,7 +99,8 @@ Hechos que enmarcan la decisión:
   nota 6 del pull request #67, que sigue abierta después del #68. La mejora es un `asyncio.timeout` alrededor de esas
   lecturas en `RecommendEvents`, que termine en `503`.
 - **NEG-002**: El índice y la cache pertenecen a un solo proceso. Para correr más de una réplica hay que cambiar el
-  almacén, con un ADR nuevo.
+  almacén, con un ADR nuevo. La parte de la cache la actualiza
+  [ADR-0013](adr-0013-cache-de-recomendaciones-en-redis.md): desde entonces, esta limitación vale solo para el índice.
 - **NEG-003**: **Limitación conocida:** si se borra el índice o cambia el modelo de *embeddings*, se pierden del
   historial los eventos comprados que ya pasaron, porque `catalog` ya no los lista. El servicio usa el resto del
   historial, el texto de preferencia o los próximos eventos.

@@ -59,11 +59,13 @@
   counter is read just before and just after the second one. It runs after the index refresh check, so a new index
   version does not cause a miss, and never prints the password. Verify: it passes with the system running, and fails
   with `redis` stopped.
-- [ ] 1.7 Write ADR-0013 in `docs/adr/` with the `create-architectural-decision-record` skill (CS-01, CS-03, CS-07) and
-  add it to the index. Update `README.md`: the diagram, the number of containers and ADRs, `REDIS_PASSWORD`, the cache
-  and the status of the change. Update `CONTRIBUTE.md`: adding `REDIS_PASSWORD` to an existing `.env`, the steps for
-  deleting the index, which now recreate `redis` too, the tests that need Redis, which no longer run with `--no-deps`,
-  and what happens when the cache fails. Verify: the commands of `CONTRIBUTE.md` work as written.
+- [x] 1.7 Write ADR-0013 in `docs/adr/` with the `create-architectural-decision-record` skill (CS-01, CS-03, CS-07) and
+  add it to the index. It says that NEG-002 of ADR-0012 now applies only to the index, and NEG-002 gets a link to
+  ADR-0013, with no other change in ADR-0012 (review of #72). Update `README.md`: the diagram, the number of containers
+  and ADRs, `REDIS_PASSWORD`, the cache and the status of the change. Update `CONTRIBUTE.md`: adding `REDIS_PASSWORD` to
+  an existing `.env`, the steps for deleting the index, which now recreate `redis` too, the tests that need Redis, which
+  no longer run with `--no-deps`, and what happens when the cache fails. Verify: the commands of `CONTRIBUTE.md` work as
+  written.
 - [ ] 1.8 Check the whole change on a running system. Run every test of `recommendation` with coverage of at least 80 %
   (D-18), the smoke test, the isolation test, and `tests/api/run.sh seed` and `recommendation`. Repeat a request after
   restarting `recommendation`, with `redis` stopped and with it paused. Measure the p95 with

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
+from recommendation.api.adapters import ServiceAdapters
 from recommendation.api.app import create_app
 from recommendation.application.ports import IndexEntry
 from recommendation.domain.models import EventId
@@ -48,6 +49,29 @@ def test_build_adapters_uses_gemini_chat_model_with_gemini_key() -> None:
     assert isinstance(adapters.chat_model, GeminiChatModel)
     assert isinstance(adapters.order_history, SalesOrderHistory)
     assert isinstance(adapters.cache, InMemoryRecommendationCache)
+
+
+def _adapters_for(environ: dict[str, str]) -> ServiceAdapters:
+    from recommendation.api.main import build_adapters
+
+    return build_adapters(environ=environ)
+
+
+def test_build_adapters_uses_the_redis_cache_with_redis_url() -> None:
+    """CS-08: with REDIS_URL the app caches in Redis. Building the adapters opens no connection, so a stopped
+    Redis never stops the service from starting (CS-07), and their repr never shows the password."""
+    from recommendation.infrastructure.redis_cache import RedisRecommendationCache
+
+    adapters = _adapters_for({"REDIS_URL": "redis://:s3cr3t-cache-password@redis.invalid:6379/0"})
+
+    assert isinstance(adapters.cache, RedisRecommendationCache)
+    assert "s3cr3t-cache-password" not in repr(adapters)
+
+
+@pytest.mark.parametrize("environ", [{}, {"REDIS_URL": ""}, {"REDIS_URL": "   "}])
+def test_build_adapters_uses_the_in_memory_cache_without_redis_url(environ: dict[str, str]) -> None:
+    """CS-08: without REDIS_URL, or with it blank, the app caches in its own memory."""
+    assert isinstance(_adapters_for(environ).cache, InMemoryRecommendationCache)
 
 
 async def test_route_passes_caller_to_recommend_events_with_order_history_and_cache() -> None:

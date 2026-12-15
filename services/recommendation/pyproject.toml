@@ -3,13 +3,14 @@ name = "recommendation"
 version = "0.1.0"
 description = "Recommendation service of Ticketera"
 requires-python = ">=3.13,<3.14"
-# Versions shared with sales are pinned to the same value; chromadb is the only new package.
+# Versions shared with sales are pinned to the same value; chromadb and redis are the only new packages.
 dependencies = [
     "fastapi==0.121.1",
     "pydantic==2.14.3",
     "uvicorn==0.38.0",
     "httpx==0.28.1",
     "chromadb==1.5.9",
+    "redis==8.2.1",
 ]
 
 [dependency-groups]
@@ -58,6 +59,9 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 # Tests must not write into the mounted folder (design, platform/local-environment).
 addopts = "-p no:cacheprovider"
+markers = [
+    "redis: needs the Redis of REDIS_URL; skipped when the variable is not set (e2-cache-strategy)",
+]
 
 # Coverage of the domain and application layers, which D-18 requires to be 80 % or more. "pytest --cov" (the
 # ticketera.test label, run by the quality job) measures it and fails below the minimum.

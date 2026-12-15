@@ -53,9 +53,10 @@ code .
 
 ## Levantar el sistema
 
-Todo corre en contenedores con `docker compose`, desde la raíz del repositorio (RB-09, D-12). El sistema tiene once
+Todo corre en contenedores con `docker compose`, desde la raíz del repositorio (RB-09, D-12). El sistema tiene doce
 contenedores: `database` (PostgreSQL), `identity` (Keycloak), `gateway` (NGINX), `frontend`, los servicios `catalog`,
-`sales`, `payments` y `recommendation`, y los tres de la bitácora de solicitudes, `loki`, `alloy` y `grafana`.
+`sales`, `payments` y `recommendation`, `redis` (la cache de `recommendation`) y los tres de la bitácora de solicitudes,
+`loki`, `alloy` y `grafana`.
 
 ### Primera vez
 
@@ -79,7 +80,7 @@ contenedores: `database` (PostgreSQL), `identity` (Keycloak), `gateway` (NGINX),
 
 3. Comprobá el resultado (con `GATEWAY_PORT=18080`, el valor de `.env.example`):
 
-   - `docker compose ps` muestra los once contenedores en `healthy`.
+   - `docker compose ps` muestra los doce contenedores en `healthy`.
    - <http://127.0.0.1:18080/healthz> responde `200`.
    - <http://localhost:18080/auth/realms/ticketera/.well-known/openid-configuration> devuelve el documento de
      descubrimiento del realm `ticketera`.
@@ -93,6 +94,45 @@ Para entrar a `psql`:
 ```bash
 docker compose exec database sh -c 'psql -U "$POSTGRES_USER" -d postgres'
 ```
+
+### Actualizar un clon que ya usabas
+
+Desde `e2-cache-strategy`, el sistema necesita una variable nueva, `REDIS_PASSWORD`, y una imagen nueva de
+`recommendation`. Después de integrar ese cambio, corré esto una vez, desde la raíz del repositorio:
+
+1. Traé `main`:
+
+   ```bash
+   git switch main
+   git pull
+   ```
+
+2. Agregá `REDIS_PASSWORD` a tu `.env`, con el valor de `.env.example`. Se puede repetir: si ya está, no la duplica ni
+   la cambia. La primera línea agrega el salto de línea final si falta:
+
+   ```bash
+   [ -n "$(tail -c1 .env)" ] && echo >> .env
+   grep -q '^REDIS_PASSWORD=' .env || grep '^REDIS_PASSWORD=' .env.example >> .env
+   ```
+
+   Si preferís otra contraseña, usá solo letras, números y guiones, porque va dentro de una URL.
+
+3. Reconstruí y levantá el sistema:
+
+   ```bash
+   docker compose up -d --build --wait --wait-timeout 300
+   ```
+
+4. Comprobá que haya doce contenedores sanos y que Redis acepte la contraseña. Tienen que responder `12` y `PONG`:
+
+   ```bash
+   docker compose ps --format '{{.Health}}' | grep -c '^healthy$'
+   docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping'
+   ```
+
+No hace falta `docker compose down -v`: tus eventos, órdenes y usuarios quedan como estaban. Sin la variable, Compose se
+detiene, la nombra y no toca los contenedores que ya estaban corriendo. Si el paso 3 falla con `alloy` en `unhealthy`,
+corré `docker compose restart alloy` y repetilo. Hacé los pasos 2 y 3 también en una rama tuya cuando le sumes `main`.
 
 ### Pruebas de la plataforma
 
@@ -203,8 +243,10 @@ campo `basis` dice en qué se basa la lista:
 El servicio lee los eventos de la API pública de `catalog` y las compras de `GET /orders` de `sales`, con el token del
 usuario. No tiene base en PostgreSQL: guarda un índice de Chroma, que corre dentro del propio proceso, en el volumen
 `ticketera-recommendation-index`. Las decisiones están en
-[ADR-0012](docs/adr/adr-0012-recomendaciones-semanticas.md) y el detalle, en el
-[design del change](openspec/changes/e2-semantic-recommendations/design.md).
+[ADR-0012](docs/adr/adr-0012-recomendaciones-semanticas.md) y, las de la cache, en
+[ADR-0013](docs/adr/adr-0013-cache-de-recomendaciones-en-redis.md). El detalle está en el design de
+[`e2-semantic-recommendations`](openspec/changes/e2-semantic-recommendations/design.md) y en el de
+[`e2-cache-strategy`](openspec/changes/e2-cache-strategy/design.md).
 
 **Sin clave de Gemini.** Con `GEMINI_API_KEY` vacía, como en `.env.example` y en la CI, el servicio usa modelos falsos
 y deterministas: no sale a Internet, busca por palabras clave y arma las explicaciones con una frase fija. Alcanza
@@ -237,10 +279,12 @@ GEMINI_API_KEY= docker compose up -d --wait
 conciertos de rock con `test-client`. Se puede correr más de una vez: no duplica nada.
 
 **El índice.** Se arma al arrancar y se actualiza cada 60 segundos, así que un evento nuevo tarda cerca de un minuto
-en poder recomendarse. Si `catalog` no responde, el índice queda como estaba. Para borrarlo y que se arme de nuevo:
+en poder recomendarse. Si `catalog` no responde, el índice queda como estaba. Para borrarlo y que se arme de nuevo hay
+que recrear también `redis`: las versiones del índice vuelven a empezar desde 1, y la cache podría devolver un resultado
+del índice anterior.
 
 ```bash
-docker compose rm --stop --force recommendation
+docker compose rm --stop --force recommendation redis
 docker volume rm ticketera_ticketera-recommendation-index
 GEMINI_API_KEY= docker compose up -d --wait recommendation
 ```
@@ -249,6 +293,19 @@ Con `GEMINI_API_KEY=` adelante, el índice se arma con los modelos falsos aunque
 con Gemini, sacalo. El prefijo `ticketera_` es el nombre del proyecto de Compose, que sale de la carpeta del clon. Lo
 único que no se recupera son los eventos que ya pasaron: `catalog` no los lista, y dejan de contar en el historial. Si
 después el gateway responde `502`, corré `docker compose restart gateway`.
+
+**La cache.** Los resultados se guardan en `redis` 30 minutos, y los *embeddings* de los textos de preferencia, 24
+horas. Se conservan al reiniciar o reconstruir `recommendation`, pero no al reiniciar `redis` ni después de
+`docker compose down`, porque nada se escribe en disco. Si cambiás el *prompt* o el modelo de chat, vaciala para no ver
+explicaciones viejas:
+
+```bash
+docker compose restart redis
+```
+
+**Si la cache no responde.** El servicio responde igual, con las mismas recomendaciones, y calcula cada una de nuevo:
+con Gemini, los pedidos repetidos tardan más y gastan cuota. Vuelve a usar la cache solo cuando `redis` se recupera.
+`/health` y los logs de `recommendation` no muestran la falla; se ve en `docker compose ps -a redis`.
 
 **Qué se manda a Gemini.** Solo con una clave configurada:
 
@@ -277,13 +334,16 @@ Con Gemini, algunas explicaciones pueden faltar o no ser adecuadas: es un proble
 evento que ya compró. Es una limitación conocida (ADR-0012, NEG-008).
 
 **Pruebas.** No necesitan la clave ni el sistema levantado; las que usan Chroma trabajan en una carpeta temporal,
-nunca en el volumen:
+nunca en el volumen. Las de la cache necesitan Redis: por eso `pytest` corre sin `--no-deps`, y Compose levanta `redis`
+antes de empezar. Usan claves propias y las borran al terminar:
 
 ```bash
-docker compose run --rm --no-deps recommendation pytest --cov
+docker compose run --rm recommendation pytest --cov
 docker compose run --rm --no-deps recommendation bin/lint
 docker compose run --rm --no-deps recommendation mypy
 ```
+
+Si el sistema no estaba levantado, `redis` queda corriendo: `docker compose stop redis` lo detiene.
 
 Con el sistema levantado y la *seed* cargada, dos scripts miden los tiempos de respuesta que pide la spec. No corren
 en la CI. El segundo le deja 100 órdenes más a `test-client`:

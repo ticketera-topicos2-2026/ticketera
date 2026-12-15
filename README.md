@@ -41,7 +41,7 @@ El informe del proyecto, que cubre las Etapas I y II, está en
 | Etapa | Alcance |
 |---|---|
 | **I** (entregada el 29/11/2026) | API gateway con identidad, bitácora HTTP con medición de tiempos, catálogo mínimo de eventos y compra idempotente, que resuelve la doble venta |
-| **II** (entregada el 14/12/2026) | Recomendaciones semánticas según el historial de compras y las preferencias del cliente, con un modelo de lenguaje que las explica (RAG) y cache en memoria |
+| **II** (entregada el 14/12/2026) | Recomendaciones semánticas según el historial de compras y las preferencias del cliente, con un modelo de lenguaje que las explica (RAG) y cache. Después de la entrega, la cache pasó de la memoria a Redis (D-44) |
 | **III** | Colas de venta, devoluciones, búsqueda y prueba de estrés |
 
 En la Etapa I cuentan las APIs funcionales, los tests y los mockups. Las pantallas de React de cada feature quedan
@@ -51,7 +51,7 @@ para después de la Etapa I, por decisión del equipo. La Etapa II se limita a l
 ## 2. Estado del proyecto
 
 Las cuatro features del core de la Etapa I, con sus APIs, tests y mockups, y las recomendaciones de la Etapa II, con
-su API y sus tests, están en `main`. Todo el sistema son 11 contenedores que se levantan con un solo comando. Hay 12
+su API y sus tests, están en `main`. Todo el sistema son 12 contenedores que se levantan con un solo comando. Hay 13
 ADR (registros de decisiones de arquitectura) en [`docs/adr/`](docs/adr/README.md).
 
 | Change de OpenSpec | Responsable | Qué entrega | Estado |
@@ -62,18 +62,21 @@ ADR (registros de decisiones de arquitectura) en [`docs/adr/`](docs/adr/README.m
 | [`e1-event-catalog`](openspec/changes/e1-event-catalog/) | B | API de gestión (borradores, edición con versión, publicación) y catálogo público | 20 de 22; faltan las pantallas |
 | [`e1-idempotent-purchase`](openspec/changes/e1-idempotent-purchase/) | C | Inventario de asientos, consulta de disponibles y compra idempotente con `Idempotency-Key`; ADR-0007 a 0009 | 22 de 24; faltan las pantallas |
 | [`e2-semantic-recommendations`](openspec/changes/e2-semantic-recommendations/) | A: servicio, plataforma e integración; B: índice y datos de prueba; C: historial de compras, recomendación y cache | Servicio `recommendation`, `GET /orders` en ventas y ADR-0012 | Completo; se archiva después de `project-bootstrap` |
+| [`e2-cache-strategy`](openspec/changes/e2-cache-strategy/) | A | Cache de `recommendation` en Redis, que se conserva al reiniciar el servicio y puede fallar sin afectarlo; ADR-0013 | Completo; se archiva después de `e2-semantic-recommendations` |
 
-La última corrida completa sobre una base limpia dio: prueba de humo 172 de 172, tests de plataforma 54 de 54,
+La última corrida completa sobre una base limpia dio: prueba de humo 174 de 174, tests de plataforma 54 de 54,
 aislamiento de bases 11 de 11 y, con Bruno, ventas 11 de 11, catálogo 13 de 13, plataforma 2 de 2, datos de prueba 35
-de 35 y recomendaciones 10 de 10. Los tiempos p95 a través del gateway, medidos aparte en una máquina del equipo,
-fueron 61 ms para las recomendaciones guardadas en la cache, 14 ms para la lista de órdenes y 15 ms para el catálogo.
+de 35 y recomendaciones 10 de 10. `recommendation` tiene además 462 tests propios, con una cobertura del 99 %. Los
+tiempos p95 a través del gateway, medidos aparte en una máquina del equipo, fueron 65 ms para las recomendaciones
+guardadas en Redis (61 ms cuando la cache estaba en memoria), 14 ms para la lista de órdenes y 15 ms para el catálogo.
 
 ## 3. Arquitectura y tecnologías
 
 Cada servicio es un contenedor con su propia base lógica, salvo `recommendation`, que guarda solo un índice que puede
 volver a armar. El único acceso a la API es el gateway: los servicios no publican puertos y ninguno lee la base de
 otro. El gateway valida cada token contra Keycloak antes de derivar la solicitud; los servicios solo autorizan por
-rol. Alloy, Loki y Grafana forman la observabilidad, en su propia red, y ningún servicio depende de ellos.
+rol. Alloy, Loki y Grafana forman la observabilidad, en su propia red, y ningún servicio depende de ellos. Redis es
+solo la cache de `recommendation`, que funciona también sin ella.
 
 ```mermaid
 flowchart LR
@@ -91,6 +94,10 @@ flowchart LR
         payments["payments<br/>FastAPI"]
         recommendation["recommendation<br/>FastAPI<br/>índice de Chroma embebido"]
         database[("database<br/>PostgreSQL 18<br/>una base por servicio")]
+    end
+
+    subgraph cache["Red cache"]
+        redis[("redis<br/>Redis 8.12<br/>solo cache")]
     end
 
     subgraph observability["Red observability"]
@@ -111,6 +118,7 @@ flowchart LR
     gateway --> recommendation
     recommendation -->|eventos publicados| catalog
     recommendation -->|compras del usuario| sales
+    recommendation -->|resultados y embeddings| redis
     recommendation -.-> gemini
     identity --> database
     catalog --> database
@@ -119,7 +127,8 @@ flowchart LR
     grafana --> loki
 ```
 
-El gateway es el único contenedor conectado a las redes `edge` y `backend`. Solo se publican en `127.0.0.1` los
+Son cuatro redes. El gateway es el único contenedor conectado a `edge` y a `backend`, y la red `cache` une solo a
+`recommendation` con `redis`. Solo se publican en `127.0.0.1` los
 puertos del gateway (18080), el frontend (5173) y Grafana (3000).
 
 | Componente | Tecnología | Qué hace |
@@ -129,6 +138,7 @@ puertos del gateway (18080), el frontend (5173) y Grafana (3000).
 | `identity` | Keycloak 26.8.2 (OAuth 2.0 y OIDC) | Realm `ticketera`, roles y usuarios de prueba; importa el realm al arrancar |
 | `catalog`, `sales`, `payments` | Python 3.13, FastAPI 0.121, SQLAlchemy 2 con Alembic, psycopg 3, uv; Ruff, mypy, import-linter y pytest | Arquitectura hexagonal (dominio, aplicación, infraestructura, API); contrato en `openapi.yaml` por servicio |
 | `recommendation` | Las mismas herramientas que los otros servicios, sin base de datos; Chroma 1.5 embebido; API de Gemini, opcional | Recomienda eventos por significado y explica cada uno (sección 3.1) |
+| `redis` | Redis 8.12 (Alpine) | Cache de `recommendation`: sin persistencia, con contraseña y hasta 64 MiB de memoria |
 | `database` | PostgreSQL 18 (Alpine) | Una base y un rol por servicio, creados en el primer arranque |
 | `alloy`, `loki`, `grafana` | Grafana Alloy 1.22, Loki 3.7, Grafana 13.3 | Recolectan, guardan y muestran la bitácora de solicitudes |
 | Tests | pytest, Vitest, tests de contrato, prueba de humo en bash y Bruno | Corren dentro de Docker. GitHub Actions ejecuta en cada PR y en cada push a `main` todos menos las colecciones de Bruno, que se corren a mano |
@@ -148,7 +158,11 @@ El servicio combina una búsqueda por significado con un modelo de lenguaje que 
 3. **Busca.** Elige hasta 5 eventos parecidos a los que compró, al texto que escribió o a las dos cosas. Nunca incluye
    eventos que ya empezaron ni los que figuran en esas órdenes.
 4. **Explica.** Le pide al modelo una frase por evento. El modelo no puede agregar, quitar ni reordenar eventos.
-5. **Guarda el resultado** en la memoria durante 30 minutos. Una compra nueva o un cambio en el índice lo invalidan.
+5. **Guarda el resultado** en Redis durante 30 minutos. Una compra nueva o un cambio en el índice lo invalidan.
+
+La cache se conserva cuando se reinicia `recommendation`, así que no vuelve a gastar la cuota de Gemini. No hace más
+rápidas las respuestas que la cache en memoria anterior ni permite correr más réplicas, porque el índice sigue siendo de
+un solo proceso. Si Redis falla, el servicio recomienda igual, sin cache.
 
 El campo `basis` de la respuesta dice en qué se basa la lista:
 
@@ -163,9 +177,11 @@ Con una clave configurada, los vectores y las explicaciones son de Gemini. Sin e
 modelos falsos y deterministas: busca por palabras clave y explica con una frase fija. Si Gemini falla al explicar,
 los eventos llegan igual, sin explicación.
 
-Las decisiones y sus alternativas están en [ADR-0012](docs/adr/adr-0012-recomendaciones-semanticas.md); el contrato,
-en [`services/recommendation/openapi.yaml`](services/recommendation/openapi.yaml); las specs y el diseño, en el change
-[`e2-semantic-recommendations`](openspec/changes/e2-semantic-recommendations/).
+Las decisiones y sus alternativas están en [ADR-0012](docs/adr/adr-0012-recomendaciones-semanticas.md) y, las de la
+cache, en [ADR-0013](docs/adr/adr-0013-cache-de-recomendaciones-en-redis.md); el contrato, en
+[`services/recommendation/openapi.yaml`](services/recommendation/openapi.yaml); las specs y el diseño, en los changes
+[`e2-semantic-recommendations`](openspec/changes/e2-semantic-recommendations/) y
+[`e2-cache-strategy`](openspec/changes/e2-cache-strategy/).
 
 ## 4. Cómo levantarlo
 
@@ -184,19 +200,22 @@ dependencias del proyecto en su máquina: lint, tipos y tests también corren de
    cp .env.example .env
    ```
 
+   Un clon anterior a la cache en Redis necesita una variable nueva: ver «Actualizar un clon que ya usabas» en
+   [`CONTRIBUTE.md`](CONTRIBUTE.md#actualizar-un-clon-que-ya-usabas).
+
 2. **Opcional: una clave gratuita de Gemini**, para que un modelo real busque y explique las recomendaciones. Sin ella
    todo funciona igual, con explicaciones de una frase fija. Para usarla, entrar a
    [Google AI Studio](https://aistudio.google.com/) con una cuenta de Google, elegir *Get API key*, crear una clave y
    pegarla en el archivo `.env`, en la línea `GEMINI_API_KEY=`. No hay que subirla a Git ni compartirla.
 
-3. Levantar y esperar a que los 11 contenedores estén sanos. La primera vez descarga las imágenes y Keycloak importa
+3. Levantar y esperar a que los 12 contenedores estén sanos. La primera vez descarga las imágenes y Keycloak importa
    el realm, así que tarda unos minutos.
 
    ```bash
    docker compose up -d --wait --wait-timeout 300
    ```
 
-4. Comprobar los contenedores. El primer comando muestra el estado de cada uno; el segundo tiene que dar `11`:
+4. Comprobar los contenedores. El primer comando muestra el estado de cada uno; el segundo tiene que dar `12`:
 
    ```bash
    docker compose ps --format 'table {{.Service}}\t{{.Status}}'
@@ -222,6 +241,7 @@ El catálogo empieza vacío. La sección 5.5 carga eventos de prueba; después h
 | `TEST_USER_*_PASSWORD` (4) | Contraseñas de los usuarios de prueba del realm |
 | `GRAFANA_ADMIN_USER` y `GRAFANA_ADMIN_PASSWORD` | Acceso a Grafana (sin acceso anónimo) |
 | `POSTGRES_PASSWORD` y `*_DB_PASSWORD` | Superusuario y un rol propio por base de cada servicio |
+| `REDIS_PASSWORD` | Contraseña de la cache de `recommendation`: solo letras, números y guiones |
 | `GEMINI_API_KEY` | Opcional: clave de Gemini para `recommendation`. Vacía, el servicio usa modelos falsos |
 
 | Quiero… | Comando |
@@ -528,7 +548,8 @@ docker compose run --rm catalog bin/lint   # Ruff e import-linter
 docker compose run --rm catalog mypy       # tipos
 ```
 
-Lo mismo vale para `sales` y `recommendation`, cuyos tests no necesitan la clave de Gemini. `payments` es un esqueleto
+Lo mismo vale para `sales` y `recommendation`. Los tests de `recommendation` no necesitan la clave de Gemini, pero sí
+Redis, que el comando levanta solo. `payments` es un esqueleto
 con `/health`: la pasarela de pagos quedó fuera de la Etapa II (D-40) y sigue pendiente.
 
 Para correr solo los tests de contrato, que comparan cada `openapi.yaml` con la API que genera el servicio:
@@ -682,7 +703,7 @@ ticketera/
 │   ├── catalog/                   # FastAPI, arquitectura hexagonal
 │   ├── sales/
 │   ├── payments/
-│   └── recommendation/            # Recomendaciones: índice de Chroma y Gemini
+│   └── recommendation/            # Recomendaciones: índice de Chroma, Gemini y cache en Redis
 ├── infra/                         # database, gateway (NGINX), keycloak (realm) y observability
 ├── docs/
 │   ├── PLAN.md                    # Plan del proyecto y decisiones

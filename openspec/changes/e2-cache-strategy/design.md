@@ -35,8 +35,11 @@ SR-xx decisions belong to `e2-semantic-recommendations`. This change replaces SR
 | Public event list and event detail | Not now | The list has a p95 of 15 ms, so a cache would add invalidation for little gain. To be revisited with the Stage III stress test |
 | Seat availability | Never to sell | PostgreSQL is the only arbiter of a sale (D-30, [ADR-0008][adr-0008]); an old value would show taken seats as free |
 
-Slide 39 of class 7 also puts recommendations in Redis and never caches availability to sell. This change differs from it in two points. The slide caches the event detail in Redis and the public list in the gateway; both wait for the Stage III stress test. It also keeps recommendations for hours; here they stay 30 minutes, because a result with missing
-explanations is cached too (#69).
+Slide 39 of class 7 also puts recommendations in Redis and never caches availability to sell. This change differs from
+it in three points. The slide caches the event detail in Redis and the public list in the gateway or a CDN; both wait
+for the Stage III stress test. It keeps recommendations for hours; here they stay 30 minutes, because a result with
+missing explanations is cached too (#69). It recomputes them on the `TicketVendido` event; here the orders are read on
+every request and are part of the key, so a purchase changes the key without messaging (D-40).
 
 **Invalidation:** there are no deletions. A new order, index version or embedding model changes the key, and the old
 entry expires. A cached result with an event that has started is discarded, as today.
@@ -131,6 +134,7 @@ sequenceDiagram
 | Password | `REDIS_PASSWORD`, required in `.env`, with a placeholder in `.env.example`. The container reads it from its environment |
 | Healthcheck | Compares the answer of `redis-cli ping` with `PONG`, because `redis-cli` exits with 0 even when authentication fails |
 | Network | `cache`, which joins only `redis` and `recommendation`. No published port |
+| Host name | The alias `redis.internal`, used in `REDIS_URL`. With the container stopped, looking up `redis` took 4 s in Docker Desktop, and the 0.2 s limit does not stop a lookup: it keeps a thread of the process busy, so under load the calls to `sales` wait too. A name with a dot fails in less than 0.1 s |
 | `recommendation` | `REDIS_URL` with the password, like the `DATABASE_URL` of the other services; also joins `cache`; `depends_on` with `service_started` |
 
 If `redis` is unhealthy, `docker compose up --wait` still fails and names it, but every other container runs. That

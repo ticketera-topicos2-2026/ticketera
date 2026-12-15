@@ -31,6 +31,10 @@ class OrderHistoryUnavailable(Exception):
     """The orders of the caller could not be read from sales."""
 
 
+class CacheUnavailable(Exception):
+    """The cache could not be read or written. The service works without it (CS-03)."""
+
+
 @dataclass(frozen=True)
 class Caller:
     """Who asks for recommendations. The Authorization header is kept only to forward it to sales unchanged
@@ -82,12 +86,14 @@ class ExplanationRequest:
 
 @dataclass(frozen=True)
 class ResultKey:
-    """The key of a cached result: the sub, the bought event ids, the preference text and the index version
-    (design, Cache). The cache normalizes the text."""
+    """The key of a cached result: the sub, the bought event ids, the preference text, the embedding model
+    and the index version. The model counts because each one numbers its index versions on its own (CS-05).
+    The cache normalizes the text."""
 
     sub: str
     bought_event_ids: frozenset[EventId]
     preference_text: PreferenceText | None
+    embedding_model_id: str
     index_version: int
 
 
@@ -150,10 +156,16 @@ class ChatModel(Protocol):
 
 
 class RecommendationCache(Protocol):
-    def get_result(self, key: ResultKey) -> RecommendationList | None: ...
+    """Every method may raise CacheUnavailable (CS-02)."""
 
-    def put_result(self, key: ResultKey, result: RecommendationList) -> None: ...
+    async def get_result(self, key: ResultKey) -> RecommendationList | None:
+        """The result written with this key, or None when there is none or it expired."""
+        ...
 
-    def get_embedding(self, model_id: str, text: PreferenceText) -> Vector | None: ...
+    async def put_result(self, key: ResultKey, result: RecommendationList) -> None: ...
 
-    def put_embedding(self, model_id: str, text: PreferenceText, vector: Vector) -> None: ...
+    async def get_embedding(self, model_id: str, text: PreferenceText) -> Vector | None:
+        """The vector that this model gave to the text, or None when there is none or it expired."""
+        ...
+
+    async def put_embedding(self, model_id: str, text: PreferenceText, vector: Vector) -> None: ...

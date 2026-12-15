@@ -6,7 +6,7 @@
 #
 # Networks (DS-23): "edge" joins the frontend and the gateway; "backend" joins the gateway, the identity service,
 # the backend services and the database. Only the gateway joins both, and only the gateway and the frontend publish
-# ports, on 127.0.0.1 (DS-10).
+# ports, on 127.0.0.1 (DS-10). "cache" joins only recommendation and its cache, redis (e2-cache-strategy).
 #
 # Every image is written as name:tag@sha256:<index digest>; the digest pins it and the tag documents it (DS-25).
 #
@@ -279,6 +279,8 @@ services:
     environment:
       # Optional: when it is empty or missing, the service uses deterministic fake models (SR-09).
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # The cache of results and embeddings (e2-cache-strategy, CS-01). The host is the alias of redis below.
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (copy .env.example to .env)}@redis.internal:6379/0
     volumes:
       - ./services/recommendation:/app
       # Embedded index, outside the bind mount; the image creates the folder owned by its non-root user, so the
@@ -286,6 +288,11 @@ services:
       - ticketera-recommendation-index:/var/lib/recommendation/index
     networks:
       - backend
+      - cache
+    depends_on:
+      # Only started, not healthy: the service works without its cache, so a broken one must not stop it (CS-07).
+      redis:
+        condition: service_started
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -297,6 +304,44 @@ services:
         - python
         - -c
         - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)
+
+  # Cache of recommendation (e2-cache-strategy, CS-01). It keeps nothing on disk: everything in it can be computed
+  # again, and recommendation works without it.
+  redis:
+    image: redis:8.12-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    # The redis user of the image.
+    user: "999:1000"
+    # Starts redis-server directly, because the image's entrypoint also loads modules that are not used. The password
+    # reaches it on standard input ("-"), so it is not in the arguments of the process.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        exec redis-server - <<CONFIG
+        requirepass "$$REDIS_PASSWORD"
+        save ""
+        appendonly no
+        maxmemory 32mb
+        maxmemory-policy allkeys-lru
+        CONFIG
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (copy .env.example to .env)}
+    networks:
+      cache:
+        # Do not remove it as redundant with the service name. While this container is stopped, looking up "redis"
+        # took 4 s in Docker Desktop, and "redis.internal", with a dot, fails at once. Each slow lookup holds a
+        # thread of recommendation, and its calls to sales wait for a free one.
+        aliases:
+          - redis.internal
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      <<: *healthcheck-defaults
+      # redis-cli exits with 0 even when authentication fails, so the check compares the answer.
+      test: ["CMD-SHELL", "[ \"$$(REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping)\" = PONG ]"]
 
   # Frontend with the status page (change project-bootstrap, task 4.5).
   frontend:
@@ -504,6 +549,8 @@ services:
 networks:
   edge:
   backend:
+  # recommendation and redis only (e2-cache-strategy).
+  cache:
   # Alloy, Loki and Grafana only; no service talks to Loki (RL-16).
   observability:
 

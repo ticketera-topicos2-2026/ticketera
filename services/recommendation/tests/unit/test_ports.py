@@ -28,13 +28,14 @@ def _caller() -> "Caller":
     return Caller(sub="usr-1", authorization=AUTHORIZATION, correlation_id=CORRELATION_ID)
 
 
-def _result_key(sub: str) -> "ResultKey":
+def _result_key(sub: str, embedding_model_id: str = "keyword-embedding-v1") -> "ResultKey":
     from recommendation.application.ports import ResultKey
 
     return ResultKey(
         sub=sub,
         bought_event_ids=frozenset({EventId("evt-1"), EventId("evt-2")}),
         preference_text=PreferenceText("rock"),
+        embedding_model_id=embedding_model_id,
         index_version=3,
     )
 
@@ -155,3 +156,9 @@ def test_result_key_differs_by_sub() -> None:
     assert first == _result_key("usr-1")
     assert first != _result_key("usr-2")
     assert len({first, _result_key("usr-1"), _result_key("usr-2")}) == 2
+
+
+def test_result_key_differs_by_embedding_model() -> None:
+    """Req Repeated requests reuse the cached result - Scenario: Embedding model changed, at type level: each
+    model numbers its index versions on its own, so the model id is part of the key (CS-05)."""
+    assert _result_key("usr-1", "keyword-embedding-v1") != _result_key("usr-1", "gemini-embedding-2@768")

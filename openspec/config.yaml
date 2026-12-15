@@ -1,6 +1,6 @@
 # =============================================================================
 # openspec/config.yaml  -  Ticketera virtual para eventos (microservicios)
-# Versión del archivo: 0.5.0  (aprobada con el plan v0.7.0, votación del 2026-12-04)
+# Versión del archivo: 0.6.0  (aprobada con el plan v0.8.0, votación del 2026-12-15)
 #
 # Notas para el equipo (en español):
 # - La extensión DEBE ser .yaml (OpenSpec no lee config.yml).
@@ -45,9 +45,9 @@ context: |
   - Stage I (core): backend, APIs, authentication, ticket purchase without
     a payment step, mockups, React frontend.
   - Stage II (D-40): only semantic recommendations with RAG in the
-    recommendation service, with a cache in the service's memory. The
-    payment gateway, the React screens and the closing of
-    project-bootstrap stay pending.
+    recommendation service, with a cache in Redis (D-44). The payment
+    gateway, the React screens and the closing of project-bootstrap stay
+    pending.
   - Stage III: sales queues, refunds, advanced search, stress test.
 
   ## Candidate bounded contexts (hypothesis until Event Storming)
@@ -87,8 +87,10 @@ context: |
   - API gateway (NGINX) is the only entry point to the API.
   - Stage I: synchronous REST with idempotency keys; integration events are
     already documented in designs. Asynchronous messaging (RabbitMQ) and
-    eventual consistency are deferred: there is no RabbitMQ or Redis in
-    Stage II (D-40), where recommendation reads the public catalog API.
+    eventual consistency are deferred: there is no RabbitMQ in Stage II
+    (D-40), where recommendation reads the public catalog API.
+  - Redis is only the cache of recommendation, which must work without it,
+    and it never decides a sale (D-30, D-44).
   - HTTP request log (all services): start a timer on arrival, process
     authentication, record method, path, user, status and duration, then
     return the response. Authentication failures are logged too.
@@ -117,7 +119,8 @@ context: |
   ## Development environment (Docker-only)
   - A single `docker compose up` from the repository root starts the whole
     system. Every container defines a healthcheck, and services wait for
-    their dependencies to be healthy.
+    their dependencies to be healthy, except a cache that its service can
+    work without.
   - The walking skeleton (all services with a /health endpoint, gateway
     routes, Keycloak realm with roles) exists from the bootstrap; every
     feature is added on top of a system that already runs.

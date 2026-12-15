@@ -33,9 +33,10 @@ SR-xx decisions belong to `e2-semantic-recommendations`. This change replaces SR
 | Embeddings of preference texts | Redis, 24 hours | Each one spends Gemini quota, and the vector of a text never changes |
 | Order history | No | Read on every request, so a purchase takes effect at once |
 | Public event list and event detail | Not now | The list has a p95 of 15 ms, so a cache would add invalidation for little gain. To be revisited with the Stage III stress test |
-| Seat availability | Never to sell | PostgreSQL is the only arbiter of a sale (D-30, [ADR-0008][adr-0008]); an old value could sell a taken seat |
+| Seat availability | Never to sell | PostgreSQL is the only arbiter of a sale (D-30, [ADR-0008][adr-0008]); an old value would show taken seats as free |
 
-This follows slide 39 of class 7.
+Slide 39 of class 7 also puts recommendations in Redis and never caches availability to sell. This change differs from it in two points. The slide caches the event detail in Redis and the public list in the gateway; both wait for the Stage III stress test. It also keeps recommendations for hours; here they stay 30 minutes, because a result with missing
+explanations is cached too (#69).
 
 **Invalidation:** there are no deletions. A new order, index version or embedding model changes the key, and the old
 entry expires. A cached result with an event that has started is discarded, as today.

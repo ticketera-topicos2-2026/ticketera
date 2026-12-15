@@ -67,8 +67,8 @@ ADR (registros de decisiones de arquitectura) en [`docs/adr/`](docs/adr/README.m
 La última corrida completa sobre una base limpia dio: prueba de humo 174 de 174, tests de plataforma 54 de 54,
 aislamiento de bases 11 de 11 y, con Bruno, ventas 11 de 11, catálogo 13 de 13, plataforma 2 de 2, datos de prueba 35
 de 35 y recomendaciones 10 de 10. `recommendation` tiene además 462 tests propios, con una cobertura del 99 %. Los
-tiempos p95 a través del gateway, medidos aparte en una máquina del equipo antes de pasar la cache a Redis, fueron 61 ms
-para las recomendaciones guardadas en la cache, 14 ms para la lista de órdenes y 15 ms para el catálogo.
+tiempos p95 a través del gateway, medidos aparte en una máquina del equipo, fueron 65 ms para las recomendaciones
+guardadas en Redis (61 ms cuando la cache estaba en memoria), 14 ms para la lista de órdenes y 15 ms para el catálogo.
 
 ## 3. Arquitectura y tecnologías
 

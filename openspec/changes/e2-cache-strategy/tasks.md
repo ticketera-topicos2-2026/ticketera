@@ -66,7 +66,7 @@
   an existing `.env`, the steps for deleting the index, which now recreate `redis` too, the tests that need Redis, which
   no longer run with `--no-deps`, and what happens when the cache fails. Verify: the commands of `CONTRIBUTE.md` work as
   written.
-- [ ] 1.8 Check the whole change on a running system. Run every test of `recommendation` with coverage of at least 80 %
+- [x] 1.8 Check the whole change on a running system. Run every test of `recommendation` with coverage of at least 80 %
   (D-18), the smoke test, the isolation test, and `tests/api/run.sh seed` and `recommendation`. Repeat a request after
   restarting `recommendation`, with `redis` stopped and with it paused. Measure the p95 with
   `measure-recommendation-latency.sh` (Req Cached recommendations are answered quickly: at most 500 ms; 61 ms before

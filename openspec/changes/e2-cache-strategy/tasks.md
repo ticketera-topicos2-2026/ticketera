@@ -25,12 +25,14 @@
   with a healthcheck forced to fail in a temporary override file, every other container becomes healthy (Req
   platform/local-environment: Containers wait for their dependencies to be healthy - Scenario: The cache never becomes
   healthy).
-- [ ] 1.2 Write the failing unit tests of the asynchronous port, the new key and the degraded mode (CS-02, CS-03,
+- [x] 1.2 Write the failing unit tests of the asynchronous port, the new key and the degraded mode (CS-02, CS-03,
   CS-05). Move the current cache tests to the asynchronous methods, which keeps the four existing scenarios of Req
   Repeated requests reuse the cached result, and add its Scenario: Embedding model changed. Add Req Recommendations
   work without the cache - Scenarios: Cache stopped; Cache hung, checking one failed call per request, a failed write,
-  and that the next request uses the cache again. Start the contract suite in `tests/contract/` with the in-memory
-  adapter. Verify: the new tests fail for the expected reason.
+  and that the next request uses the cache again. The test of a failed write sends a preference text and checks that
+  the basis does not change: today a timeout while writing the embedding would discard a valid vector (review of
+  #72). Start the contract suite in `tests/contract/` with the in-memory adapter. Verify: the new tests fail for the
+  expected reason.
 - [ ] 1.3 Implement the asynchronous port with `CacheUnavailable`, `embedding_model_id` in `ResultKey`, the 0.2-second
   limit and the degraded mode in `RecommendEvents`, and the asynchronous in-memory adapter. Verify: the tests of 1.2
   pass, with `bin/lint` and `mypy`.

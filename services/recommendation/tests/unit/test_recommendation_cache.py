@@ -1,4 +1,8 @@
-"""Unit tests for InMemoryRecommendationCache and cache integration in RecommendEvents (task 4.9, TDD)."""
+"""Unit tests for InMemoryRecommendationCache and cache integration in RecommendEvents (task 4.9, TDD).
+
+What every cache must do is in tests/contract/test_recommendation_cache.py, and a cache that fails, in
+test_recommend_without_cache.py (e2-cache-strategy).
+"""
 
 from datetime import datetime, timedelta
 
@@ -31,6 +35,24 @@ def _caller(sub: str = "usr-1") -> Caller:
     return Caller(sub=sub, authorization="Bearer tok", correlation_id="corr-1")
 
 
+def _result_key(sub: str) -> ResultKey:
+    return ResultKey(
+        sub=sub,
+        bought_event_ids=frozenset(),
+        preference_text=None,
+        embedding_model_id="m1",
+        index_version=1,
+    )
+
+
+class OtherEmbeddingModel(KeywordEmbeddingModel):
+    """The same vectors under another model id, as after adding GEMINI_API_KEY."""
+
+    @property
+    def model_id(self) -> str:
+        return "other-embedding-model"
+
+
 async def _publish(store: InMemoryEventIndexStore, emb: KeywordEmbeddingModel, events: list[object]) -> None:
     from recommendation.domain.models import CatalogEvent
 
@@ -39,7 +61,7 @@ async def _publish(store: InMemoryEventIndexStore, emb: KeywordEmbeddingModel, e
     await store.publish([IndexEntry(event=e, vector=v, listed=True) for e, v in zip(evs, vecs, strict=True)])
 
 
-def test_cache_lru_eviction_and_ttls() -> None:
+async def test_cache_lru_eviction_and_ttls() -> None:
     """Design (Cache, SR-12):
     1000 result entries (30m TTL) and 500 embedding entries (24h TTL), LRU eviction.
     """
@@ -50,34 +72,34 @@ def test_cache_lru_eviction_and_ttls() -> None:
 
     ev1 = catalog_event("e1")
     r1 = RecommendationList(basis=Basis.UPCOMING, items=(Recommendation(event=ev1),))
-    k1 = ResultKey(sub="u1", bought_event_ids=frozenset(), preference_text=None, index_version=1)
-    k2 = ResultKey(sub="u2", bought_event_ids=frozenset(), preference_text=None, index_version=1)
-    k3 = ResultKey(sub="u3", bought_event_ids=frozenset(), preference_text=None, index_version=1)
+    k1 = _result_key("u1")
+    k2 = _result_key("u2")
+    k3 = _result_key("u3")
 
-    cache.put_result(k1, r1)
-    cache.put_result(k2, r1)
-    assert cache.get_result(k1) == r1  # k1 becomes most recently used; k2 is LRU
-    cache.put_result(k3, r1)  # evicts k2
-    assert cache.get_result(k2) is None
-    assert cache.get_result(k1) == r1
+    await cache.put_result(k1, r1)
+    await cache.put_result(k2, r1)
+    assert await cache.get_result(k1) == r1  # k1 becomes most recently used; k2 is LRU
+    await cache.put_result(k3, r1)  # evicts k2
+    assert await cache.get_result(k2) is None
+    assert await cache.get_result(k1) == r1
 
     # Result expires after 30 minutes
     clock.advance(timedelta(minutes=30, seconds=1))
-    assert cache.get_result(k1) is None
+    assert await cache.get_result(k1) is None
 
     # Embedding LRU and 24-hour TTL
     p1 = PreferenceText("rock")
     p2 = PreferenceText("jazz")
     p3 = PreferenceText("teatro")
-    cache.put_embedding("m1", p1, (1.0,))
-    cache.put_embedding("m1", p2, (2.0,))
-    assert cache.get_embedding("m1", p1) == (1.0,)  # p1 becomes MRU; p2 is LRU
-    cache.put_embedding("m1", p3, (3.0,))  # evicts p2
-    assert cache.get_embedding("m1", p2) is None
-    assert cache.get_embedding("m1", p1) == (1.0,)
+    await cache.put_embedding("m1", p1, (1.0,))
+    await cache.put_embedding("m1", p2, (2.0,))
+    assert await cache.get_embedding("m1", p1) == (1.0,)  # p1 becomes MRU; p2 is LRU
+    await cache.put_embedding("m1", p3, (3.0,))  # evicts p2
+    assert await cache.get_embedding("m1", p2) is None
+    assert await cache.get_embedding("m1", p1) == (1.0,)
 
     clock.advance(timedelta(hours=24, seconds=1))
-    assert cache.get_embedding("m1", p1) is None
+    assert await cache.get_embedding("m1", p1) is None
 
 
 async def test_cache_hit_new_version_expiration_and_two_clients() -> None:
@@ -118,6 +140,31 @@ async def test_cache_hit_new_version_expiration_and_two_clients() -> None:
     clock.advance(timedelta(minutes=31))
     await uc.execute(_caller("u1"), preference_text="rock")
     assert len(chat.requests) == 4
+
+
+async def test_embedding_model_changed() -> None:
+    """Req: Repeated requests reuse the cached result - Scenario: Embedding model changed (CS-05).
+    Each model numbers the versions of its index from the start, so both indexes have the same version.
+    """
+    from recommendation.application.recommend_events import RecommendEvents
+    from recommendation.infrastructure.cache import InMemoryRecommendationCache
+
+    clock = FakeClock()
+    cache = InMemoryRecommendationCache(clock=clock)
+    chat = FakeChatModel()
+    old_model, new_model = KeywordEmbeddingModel(), OtherEmbeddingModel()
+    old_index, new_index = InMemoryEventIndexStore(), InMemoryEventIndexStore()
+    await _publish(old_index, old_model, [catalog_event("evt-1")])
+    await _publish(new_index, new_model, [catalog_event("evt-1")])
+    assert (await old_index.current()).version == (await new_index.current()).version
+
+    before = RecommendEvents(old_index, FakeOrderHistory({}), old_model, chat, cache, clock=clock)
+    after = RecommendEvents(new_index, FakeOrderHistory({}), new_model, chat, cache, clock=clock)
+    await before.execute(_caller("u1"), preference_text="rock")
+    await after.execute(_caller("u1"), preference_text="rock")
+
+    assert new_model.requests[-1] == ("rock",)
+    assert len(chat.requests) == 2
 
 
 async def test_event_bought_after_cached_result_invalidates_cache() -> None:

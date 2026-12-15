@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.7.1 |
-| Estado | Aprobado por el equipo (reuniones del 2026-10-27 y del 2026-11-17, acuerdo del 2026-11-08 y votación del 2026-12-04) |
-| Última actualización | 2026-12-13 |
+| Versión | 0.8.0 |
+| Estado | Aprobado por el equipo (reuniones del 2026-10-27 y del 2026-11-17, acuerdo del 2026-11-08 y votaciones del 2026-12-04 y del 2026-12-15) |
+| Última actualización | 2026-12-15 |
 | Responsable del documento | Integrante A |
-| Fuentes | Consigna «Trabajo final de Tópicos II – 2026»; notas de la clase (lineamiento y profundización); actas de las reuniones del equipo del 2026-10-27 y del 2026-11-17; acuerdo del equipo del 2026-11-08 (grupo de WhatsApp); planilla de decisiones del equipo, pestaña «7 Etapa II» (2026-12-04) |
+| Fuentes | Consigna «Trabajo final de Tópicos II – 2026»; notas de la clase (lineamiento y profundización); actas de las reuniones del equipo del 2026-10-27 y del 2026-11-17; acuerdo del equipo del 2026-11-08 (grupo de WhatsApp); planilla de decisiones del equipo, pestaña «7 Etapa II» (2026-12-04 y 2026-12-15) |
 
 > Este plan es un documento vivo. Solo se modifica mediante Pull Request, siguiendo el
 > procedimiento de la sección 10. Cada cambio se registra en la sección 11.
@@ -59,7 +59,8 @@ Estos nombres forman parte del lenguaje ubicuo y se usan igual en specs y códig
 
 Por D-40, la Etapa II del proyecto se limita a recomendaciones semánticas con RAG en el servicio `recommendation`,
 con cache en la memoria del servicio. La pasarela de pagos, las pantallas de React y el cierre de
-`project-bootstrap` quedan pendientes (7.4).
+`project-bootstrap` quedan pendientes (7.4). D-44 mueve esa cache a Redis, en el segundo pull request del change
+`e2-cache-strategy`; el resto del alcance no cambia.
 
 ### 1.3 Fuera de alcance (non-goals propuestos)
 
@@ -112,7 +113,7 @@ No se debaten: definen el marco dentro del cual se toman las decisiones de la se
 | DT-01 | Evitar la doble venta: locks optimistas o pesimistas, transacciones distribuidas, claves de idempotencia. | I | Reserva y orden en el mismo contexto (transacción local); claves de idempotencia; Saga para flujos entre servicios. |
 | DT-02 | Arquitectura de microservicios: límites, comunicación sync/async, fallos parciales, consistencia eventual, despliegue independiente. | I a III | Límites por DDD; REST en las Etapas I y II; eventos de integración con RabbitMQ, previstos desde la II, diferidos por D-40. |
 | DT-03 | Bitácora de solicitudes HTTP con medición de tiempos. | I | Middleware en cada servicio: timer → autenticación → registro de resultado y duración → respuesta. |
-| DT-04 | Estrategias de cache: qué, dónde, invalidación y TTL. | II | Cache en la memoria del servicio `recommendation` (D-40; SR-12 del design de `e2-semantic-recommendations`): resultados y embeddings, con TTL, invalidación por versión del índice y tamaño máximo. Redis, previsto antes, no entra en la Etapa II. |
+| DT-04 | Estrategias de cache: qué, dónde, invalidación y TTL. | II | Cache en la memoria del servicio `recommendation` (D-40; SR-12 del design de `e2-semantic-recommendations`): resultados y embeddings, con TTL, invalidación por versión del índice y tamaño máximo. Redis, previsto antes, no entra en la Etapa II. D-44 cambia ese punto y lleva la cache a Redis: los mismos datos y TTL, el modelo de embeddings en la clave y recomendaciones sin cache si Redis falla (design de `e2-cache-strategy`; se implementa en su segundo pull request). |
 | DT-05 | Colas de venta: infraestructura, *backpressure*, procesamiento asíncrono y notificaciones en tiempo real. | III | RabbitMQ y WebSocket o SSE. |
 
 ### 2.4 Entregables de la consigna
@@ -314,7 +315,7 @@ El dominio no depende de nada externo: por eso se puede testear con pytest sin l
 |---|---|---|
 | I | REST sincrónico con claves de idempotencia | Compra (sin paso de pago, D-25), consultas al catálogo |
 | I | Eventos de integración **documentados** en el design | Contrato preparado para la mensajería |
-| II | REST sincrónico, sin RabbitMQ ni Redis (D-40) | `recommendation` lee la API pública de `catalog` para su índice y pide a `sales` las órdenes del usuario con su token (D-41) |
+| II | REST sincrónico, sin RabbitMQ ni Redis (D-40); D-44 suma Redis, solo como cache | `recommendation` lee la API pública de `catalog` para su índice y pide a `sales` las órdenes del usuario con su token (D-41) |
 | III | RabbitMQ + WebSocket o SSE | Cola de venta con posición en tiempo real; índice de `search` |
 
 - **Concurrencia e idempotencia (D-30)**: en la Etapa I no hay Redis ni cache. PostgreSQL es el árbitro de la
@@ -324,6 +325,10 @@ El dominio no depende de nada externo: por eso se puede testear con pytest sin l
 - **Etapa II (D-40)**: RabbitMQ (D-07) y Redis (D-30) no entran en la Etapa II. `recommendation` alimenta su
   índice leyendo la API pública de `catalog` cada 60 segundos, en lugar de eventos de dominio (ADR-0012); los
   eventos de integración documentados en la Etapa I esperan a una etapa posterior.
+- **Cache en Redis (D-44)**: cambia D-40 en un solo punto. Redis entra en la Etapa II, solo como cache de
+  `recommendation`, que sigue respondiendo si Redis falla. La disponibilidad de asientos nunca se guarda en cache
+  para vender: PostgreSQL sigue siendo el árbitro de la doble venta (D-30). Se implementa en el segundo pull request
+  de `e2-cache-strategy`; hasta entonces, la cache sigue en la memoria del servicio.
 - **Identidad e inventario (D-28)**: el `CLIENT` se identifica por el `sub` del JWT del realm `ticketera`.
   `sales` tiene su propio inventario, que solo carga `ADMIN`, con `event_id` como *opaque reference*, y nunca
   lee la base de `catalog`.
@@ -347,7 +352,7 @@ Según D-23 (change `e1-request-log`, Integrante B):
 
 | Etapa | Contenedores que se agregan |
 |---|---|
-| II | `recommendation`, con su índice de Chroma en un volumen y sin base en `database` (D-40); `redis` y `rabbitmq`, previstos antes, no entran en la Etapa II |
+| II | `recommendation`, con su índice de Chroma en un volumen y sin base en `database` (D-40); `redis` y `rabbitmq`, previstos antes, no entran en la Etapa II. D-44 agrega `redis`, solo como cache de `recommendation`, en una red propia y sin volumen, en el segundo pull request de `e2-cache-strategy` |
 | III | `sales-queue`, `search` (motor según D-21); pruebas de estrés según D-22 |
 
 En la Etapa II, `payments` iba a dejar de ser un esqueleto e implementar la pasarela de pagos (D-25); por D-40
@@ -358,8 +363,8 @@ sigue como esqueleto y la pasarela queda pendiente.
 ## 5. Decisiones propuestas
 
 Estado según las actas de las reuniones del equipo del 2026-10-27 y del 2026-11-17 (videollamada), el acuerdo
-del equipo del 2026-11-08 (grupo de WhatsApp) y la votación del 2026-12-04 en la planilla de decisiones del equipo
-(pestaña «7 Etapa II»):
+del equipo del 2026-11-08 (grupo de WhatsApp) y las votaciones del 2026-12-04 y del 2026-12-15 en la planilla de
+decisiones del equipo (pestaña «7 Etapa II»):
 
 - **Aprobada**: se aprobó la propuesta.
 - **Aprobada con cambios**: se aprobó la propuesta con los cambios del acta; la columna Propuesta muestra lo aprobado.
@@ -391,11 +396,12 @@ de proceso quedan en este plan y en el acta. Al aprobarse una decisión se actua
 | D-24 | Tests de API y contrato | Una colección de tests de API por change en `tests/api/<servicio>/`, con Bruno, que corre en la CI contra el gateway; *contract test* entre el `openapi.yaml` acordado y el que genera FastAPI, como check obligatorio. Cambiar de herramienta requiere un ADR nuevo | — | Aprobada · ADR en el primer change e1 con endpoints |
 | D-25 | Pasarela de pagos | `payments` como *Legacy Wrapper* en la Etapa II, que D-40 deja pendiente; en la Etapa I la compra pasa de reservada a confirmada y emite el ticket en una sola solicitud idempotente, sin paso de pago; el esqueleto de `payments` queda solo con `/health` | Pasarela de pagos en la Etapa I (propuesta original) | Aprobada con la alternativa · ADR en `e1-idempotent-purchase` |
 | D-29 | Versión en las rutas públicas | `/api/<servicio>/`, sin versión en las rutas; el bootstrap no cambia | Versión en la ruta, como en la diapositiva 14 de la Clase 7 (propuesta original) | Aprobada con la alternativa · ADR en `project-bootstrap` (grupo 2) |
-| D-30 | Redis en la Etapa I | Sin Redis ni cache en la Etapa I (Redis entra en la II para cache; D-40 lo deja fuera de la Etapa II y la cache va en la memoria de `recommendation`); PostgreSQL es el árbitro de la doble venta (restricción de unicidad o actualización condicional) y la *idempotency key* se guarda en la base de `sales`, en la misma transacción que la orden | Redis 7 con SETNX y reservas con TTL desde la Etapa I | Aprobada con cambios · ADR en `e1-idempotent-purchase` |
+| D-30 | Redis en la Etapa I | Sin Redis ni cache en la Etapa I (Redis entra en la II para cache; D-40 lo deja fuera de la Etapa II y la cache va en la memoria de `recommendation`; D-44 la pasa a Redis); PostgreSQL es el árbitro de la doble venta (restricción de unicidad o actualización condicional) y la *idempotency key* se guarda en la base de `sales`, en la misma transacción que la orden | Redis 7 con SETNX y reservas con TTL desde la Etapa I | Aprobada con cambios · ADR en `e1-idempotent-purchase` |
 | D-33 | Esqueleto de referencia de los servicios | Lo fija el `design.md` de `e1-idempotent-purchase`; su implementación inicializa Alembic, escribe las reglas en `AGENTS.md` y agrega import-linter al job quality. Los otros servicios lo adoptan en su primer change de features; el bootstrap no cambia | — | Aprobada · dentro del [ADR-0005](adr/adr-0005-arquitectura-hexagonal.md) |
 | D-34 | Versión de PostgreSQL | PostgreSQL 18 (`postgres:18-alpine` anclado por digest, volumen en `/var/lib/postgresql`) | `postgres:16` (ejemplo de la diapositiva 45) | Aprobada |
 | D-38 | Identidad visual del frontend | «GoPass», con el eslogan «Viví tus eventos. Conseguí tus entradas.», solo en la interfaz: el repositorio, los servicios y el dominio siguen llamándose `ticketera`. Paleta: primario `#2563EB`, secundario `#7C3AED`, fondo `#F8FAFC`, texto `#111827`, texto secundario `#64748B`, éxito `#22C55E`, alerta `#F59E0B`, error `#EF4444`, y el degradado del primario al secundario. Tipografías Plus Jakarta Sans (títulos) e Inter (texto), servidas por el frontend con `@fontsource`. Logo propio en SVG (un ticket con una estrella). Interfaz limpia, esquinas de 16 a 24 px, sombras suaves y animaciones que respetan `prefers-reduced-motion`. En el primer change con pantallas, la paleta y las tipografías pasan a ser los tokens de Tailwind CSS (D-16). Las pantallas usan datos y fotos de ejemplo con licencia libre, nunca artistas ni festivales reales | — | Aprobada |
 | D-42 | Modelos de la Etapa II | Plan gratuito de Gemini para chat y embeddings, detrás de puertos; adaptadores falsos en la CI y cuando no hay clave, así `docker compose up` funciona sin ella. Votada el 2026-12-04 con D-40 | Ollama local; Groq; OpenAI | Aprobada · ADR-0012 en `e2-semantic-recommendations` |
+| D-44 | Cache de `recommendation` en Redis | La cache pasa de la memoria del proceso a un contenedor Redis 8.12, usado solo como cache: sin persistencia, sin puertos publicados y en una red que comparte solo con `recommendation`. Los datos y los TTL no cambian (resultados, 30 minutos; embeddings de los textos de preferencia, 24 horas), y el modelo de embeddings se suma a la clave de los resultados. Si Redis falla, el servicio recomienda igual, sin cache. No cambian `sales`, `catalog`, el gateway ni la API pública. Suma hasta 64 MiB de memoria y una variable nueva en el `.env` de cada integrante (`REDIS_PASSWORD`). Change `e2-cache-strategy` (issue #71), a cargo de A: el primer pull request es la planificación y el segundo, la implementación. Votada el 2026-12-15 en la planilla de decisiones del equipo (pestaña «7 Etapa II»): A, B y C votaron «De acuerdo» | Seguir con la cache en memoria y explicarla en un ADR; sumar Redis en la Etapa III | Aprobada · ADR-0013 en `e2-cache-strategy` |
 
 ### 5.2 Proceso y organización
 
@@ -420,9 +426,9 @@ de proceso quedan en este plan y en el acta. Al aprobarse una decisión se actua
 | D-36 | Idioma de los documentos del repositorio | `AGENTS.md` en inglés; `CONTRIBUTE.md` y la plantilla de pull request en español; issues con título en inglés y cuerpo en español (complementa D-09) | — | Aprobada |
 | D-37 | Cuándo hace falta una issue | Para cada change de OpenSpec (`Refs #n` en el pull request de planificación y `Closes #n` en el de implementación), cada grupo de tareas del bootstrap, refactorizaciones en varios archivos, correcciones que cambian comportamiento y cambios en la CI, en Docker Compose o en configuración compartida. Sin issue: erratas, redacción, formato, correcciones pedidas en una revisión y subas de versión menores, con «Sin issue: cambio menor» y el motivo en el pull request | — | Aprobada |
 | D-39 | Arranque en paralelo | Cada integrante arranca en paralelo sus features de la Etapa I, sin esperar el design de `e1-idempotent-purchase`; el bootstrap se reparte por área (A: grupos 1, 2 y 7; B: grupos 3 y 4; C: grupos 5 y 6), y el Event Storming corre en paralelo, no antes. Acordado por el equipo el 2026-11-08 en el grupo de WhatsApp; ajusta el orden de D-28 | Esperar el design de `e1-idempotent-purchase` y hacer el Event Storming antes (D-28 original) | Aprobada |
-| D-40 | Alcance de la Etapa II | Solo recomendaciones semánticas con RAG en el servicio `recommendation` (change `e2-semantic-recommendations`, issue #62), con cache en la memoria del servicio (DT-04) y sin RabbitMQ ni Redis: `recommendation` lee la API pública del catálogo. La pasarela de pagos (D-25), las pantallas de React (D-28) y el cierre de `project-bootstrap` quedan pendientes. Votada el 2026-12-04 en la planilla de decisiones del equipo (pestaña «7 Etapa II»): A y C votaron «De acuerdo»; B la aprobó ese día en el grupo de WhatsApp y la marcó en la planilla el 2026-12-06 | Un agente conversacional; la Etapa II original de 7.4 (eventos de integración con RabbitMQ, recomendaciones, estrategia de cache y pasarela de pagos) | Aprobada |
+| D-40 | Alcance de la Etapa II | Solo recomendaciones semánticas con RAG en el servicio `recommendation` (change `e2-semantic-recommendations`, issue #62), con cache en la memoria del servicio (DT-04) y sin RabbitMQ ni Redis: `recommendation` lee la API pública del catálogo. La pasarela de pagos (D-25), las pantallas de React (D-28) y el cierre de `project-bootstrap` quedan pendientes. Votada el 2026-12-04 en la planilla de decisiones del equipo (pestaña «7 Etapa II»): A y C votaron «De acuerdo»; B la aprobó ese día en el grupo de WhatsApp y la marcó en la planilla el 2026-12-06. D-44 cambia solo el lugar de la cache, de la memoria a Redis | Un agente conversacional; la Etapa II original de 7.4 (eventos de integración con RabbitMQ, recomendaciones, estrategia de cache y pasarela de pagos) | Aprobada |
 | D-41 | Excepción al core en la Etapa II | La única: un `GET /orders` de solo lectura en `sales`, que lista las órdenes del `sub` del token y da el historial de compras a las recomendaciones. Votada el 2026-12-04 con D-40 | Recomendaciones sin historial | Aprobada |
-| D-43 | Reparto de la Etapa II | Como en el `tasks.md` de `e2-semantic-recommendations`: A, esqueleto del servicio, plataforma e integración final con ADR-0012; B, lector del catálogo, embeddings, índice de Chroma y datos de ejemplo; C, historial de órdenes en `sales`, caso de uso de recomendación y cache. Ajusta D-08 para la Etapa II. Votada el 2026-12-04 con D-40 | Otro reparto | Aprobada |
+| D-43 | Reparto de la Etapa II | Como en el `tasks.md` de `e2-semantic-recommendations`: A, esqueleto del servicio, plataforma e integración final con ADR-0012; B, lector del catálogo, embeddings, índice de Chroma y datos de ejemplo; C, historial de órdenes en `sales`, caso de uso de recomendación y cache. Ajusta D-08 para la Etapa II. Votada el 2026-12-04 con D-40. Por D-44, A implementa el paso de la cache a Redis, con la revisión de B y C | Otro reparto | Aprobada |
 
 ### 5.3 Puntos abiertos de las decisiones aprobadas
 
@@ -606,12 +612,13 @@ ADR que se escriben dentro del change que implementa la decisión, como una tare
 
 | Etapa | Changes previstos |
 |---|---|
-| II | `e2-semantic-recommendations` (issue #62; D-40 a D-43): del 2026-12-07 al 2026-12-12, con el 2026-12-13 de reserva y entrega el 2026-12-14. Quedan pendientes `e2-integration-events` (RabbitMQ), `e2-cache-strategy` y la pasarela de pagos en `payments` (D-25), que decide si existe un estado «pago pendiente» |
+| II | `e2-semantic-recommendations` (issue #62; D-40 a D-43): del 2026-12-07 al 2026-12-12, con el 2026-12-13 de reserva y entrega el 2026-12-14. `e2-cache-strategy` (issue #71; D-44), a cargo de A, se planificó y se votó el 2026-12-15, después de la entrega; su segundo pull request lleva a Redis la cache de `recommendation`. Quedan pendientes `e2-integration-events` (RabbitMQ) y la pasarela de pagos en `payments` (D-25), que decide si existe un estado «pago pendiente» |
 | III | `e3-sales-queue`, `e3-refunds`, `e3-advanced-search`, `e3-stress-test` |
 
 La planificación detallada y el reparto de la Etapa II están en el `tasks.md` de `e2-semantic-recommendations`
-(D-43); ADR-0012 (D-40, D-42) se escribe en ese change, a cargo de A (D-27). La planificación y el reparto de la
-Etapa III se agregan a este documento al cerrar la Etapa II.
+(D-43); ADR-0012 (D-40, D-42) se escribe en ese change, a cargo de A (D-27). ADR-0013 (D-44) se escribe en la
+implementación de `e2-cache-strategy`, también a cargo de A. La planificación y el reparto de la Etapa III se agregan
+a este documento al cerrar la Etapa II.
 
 ---
 
@@ -691,6 +698,7 @@ ticketera/
 | 0.6.0 | 2026-11-23 | Acuerdo del equipo del 2026-11-08 (grupo de WhatsApp): cada integrante arranca en paralelo sus features de la Etapa I, sin esperar el design de `e1-idempotent-purchase`; el bootstrap se reparte por área y el Event Storming corre en paralelo, no antes (nueva decisión D-39). Se ajustan D-28, el descubrimiento del dominio (7.2) y la Etapa I (7.3), y se cierra el punto abierto de D-33 | Integrante A | — |
 | 0.7.0 | 2026-12-05 | Votación del 2026-12-04 en la planilla de decisiones del equipo (pestaña «7 Etapa II»): A y C votaron «De acuerdo»; B aprobó ese día en el grupo de WhatsApp y marcó la planilla el 2026-12-06. Nuevas decisiones D-40 (la Etapa II es solo recomendaciones semánticas con RAG en `recommendation`; pagos, pantallas de React y cierre del bootstrap pendientes), D-41 (`GET /orders` de solo lectura en `sales`), D-42 (plan gratuito de Gemini, con adaptadores falsos) y D-43 (reparto de la Etapa II). Se ajustan 1.2, DT-02, DT-04, 4.1, 4.5, 4.7, D-07, D-25 y su punto abierto, D-30 y 7.4 | Integrante A | — |
 | 0.7.1 | 2026-12-13 | Corrección: B marcó D-40 a D-43 en la planilla de decisiones del equipo el 2026-12-06, así que las cuatro quedan votadas por los tres integrantes. Se corrigen la fila de D-40 y la de la versión 0.7.0, que decían que B todavía no la había marcado. Ninguna decisión cambia | Integrante A | — |
+| 0.8.0 | 2026-12-15 | Votación del 2026-12-15 en la planilla de decisiones del equipo (pestaña «7 Etapa II»): A, B y C votaron «De acuerdo». Nueva decisión D-44: la cache de `recommendation` pasa de la memoria del proceso a Redis (change `e2-cache-strategy`, issue #71), que se implementa en el segundo pull request del change. Se ajustan 1.2, DT-04, 4.5, 4.7, D-30, D-40, D-43 y 7.4, que conservan lo aprobado antes | Integrante A | — |
 
 ---
 

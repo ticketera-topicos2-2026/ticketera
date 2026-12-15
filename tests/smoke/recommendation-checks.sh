@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# Checks of the recommendation service through the gateway (change e2-semantic-recommendations, tasks 1.16 and 5.4).
+# Checks of the recommendation service through the gateway (change e2-semantic-recommendations, tasks 1.16 and 5.4;
+# change e2-cache-strategy, task 1.6).
 #
 # Sourced by tests/smoke/smoke-test.sh after tests/smoke/request-log-checks.sh and tests/smoke/identity-checks.sh,
 # whose helpers it uses (pass, fail, http_get, http_headers, last_response, run_python, api_test_token,
@@ -22,6 +23,7 @@ readonly INDEX_REFRESH_WAIT_SECONDS=75
 readonly FOLLOWED_INTO_SALES_CHECK="recommendation: the gateway, recommendation and sales lines of a CLIENT request share the correlation id"
 readonly REFRESH_NULL_CHECK="recommendation: catalog logs the index refresh with a null correlation id"
 readonly REFRESH_IDS_CHECK="recommendation: the index refresh sends no correlation id of its own"
+readonly CACHE_HIT_CHECK="recommendation: a repeated request of the CLIENT test user is answered from redis"
 # Reads the health document on standard input; exits with the reason when it is not the one of a healthy
 # recommendation service, and prints nothing when it is (see run_python).
 readonly RECOMMENDATION_HEALTH_PROGRAM='
@@ -192,12 +194,62 @@ check_index_refresh_correlation() {
   fi
 }
 
+# Prints how many reads found their key since redis started, or the reason when the counter cannot be read. The shell
+# inside the container expands the password, so it never reaches the host. redis-cli exits with 0 even when redis
+# rejects the password, so the counter itself is checked.
+redis_keyspace_hits() {
+  local output hits
+  output=$(docker compose exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli INFO stats' < /dev/null 2>&1)
+  hits=$(tr -d '\r' <<< "$output" | sed -n 's/^keyspace_hits://p')
+  if [[ ! $hits =~ ^[0-9]+$ ]]; then
+    printf 'keyspace_hits of redis could not be read: %s\n' "$(head -n 1 <<< "$output")"
+    return 1
+  fi
+  printf '%s\n' "$hits"
+}
+
+# Req recommendation/event-recommendations: Repeated requests reuse the cached result - Scenario: Cache hit. Without a
+# preference text a request reads only the result from the cache, so a hit cannot be an embedding. The first request
+# makes sure that the result is cached, and only the second one is between the two readings of the counter, so a result
+# cached by an earlier check does not count. It runs after the index refresh check, because a new index version between
+# the two requests is a miss.
+check_repeated_request_hits_the_cache() {
+  local check="$CACHE_HIT_CHECK" url="http://localhost:${gateway_port}${RECOMMENDATIONS_PATH}"
+  local token first_body hits_before hits_after
+  if ! token=$(api_test_token CLIENT); then
+    fail "$check" "no access token of the CLIENT test user: $token"
+    return
+  fi
+  get_with_token "$url" "$token"
+  if [[ $STATUS != 200 ]]; then
+    fail "$check" "expected 200 from the first request to $RECOMMENDATIONS_PATH, $(last_response)"
+    return
+  fi
+  first_body=$BODY
+  if ! hits_before=$(redis_keyspace_hits); then
+    fail "$check" "$hits_before"
+    return
+  fi
+  get_with_token "$url" "$token"
+  if ! hits_after=$(redis_keyspace_hits); then
+    fail "$check" "$hits_after"
+  elif [[ $STATUS != 200 ]]; then
+    fail "$check" "expected 200 from the second request to $RECOMMENDATIONS_PATH, $(last_response)"
+  elif [[ $BODY != "$first_body" ]]; then
+    fail "$check" "the two responses of $RECOMMENDATIONS_PATH are different"
+  elif ((hits_after <= hits_before)); then
+    fail "$check" "keyspace_hits of redis stayed at $hits_before after the second request"
+  else
+    pass "$check"
+  fi
+}
+
 check_recommendation() {
   local check
   if [[ -n $gateway_port_problem ]]; then
     for check in "recommendation: health through the gateway" "recommendation: recommendations without a token" \
       "recommendation: recommendations with the CLIENT test token" "$FOLLOWED_INTO_SALES_CHECK" "$REFRESH_NULL_CHECK" \
-      "$REFRESH_IDS_CHECK"; do
+      "$REFRESH_IDS_CHECK" "$CACHE_HIT_CHECK"; do
       fail "$check" "$gateway_port_problem"
     done
     return
@@ -207,4 +259,5 @@ check_recommendation() {
   check_recommendations_for_client
   check_request_followed_into_sales
   check_index_refresh_correlation
+  check_repeated_request_hits_the_cache
 }

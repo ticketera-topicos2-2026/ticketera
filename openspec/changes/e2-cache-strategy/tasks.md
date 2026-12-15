@@ -53,10 +53,12 @@
   `redis` stopped, its name without a dot takes 4 s to fail and delays other lookups. Correct the comment of the
   `Dockerfile`: only the index belongs to a single process. Verify: the tests of 1.4 pass, with `bin/lint` and `mypy`;
   with `redis` stopped and 40 simultaneous requests, an unrelated lookup no longer waits.
-- [ ] 1.6 Add one check to `tests/smoke/recommendation-checks.sh`: a repeated request of the `CLIENT` test user raises
-  `keyspace_hits` of `redis` (Req Repeated requests reuse the cached result - Scenario: Cache hit). It runs after the
-  index refresh check, so a new index version does not cause a miss, and never prints the password. Verify: it passes
-  with the system running, and fails with `redis` stopped.
+- [x] 1.6 Add one check to `tests/smoke/recommendation-checks.sh`: a repeated request of the `CLIENT` test user raises
+  `keyspace_hits` of `redis` (Req Repeated requests reuse the cached result - Scenario: Cache hit). The requests send
+  no preference text, so the only possible hit is the cached result and not an embedding (review of #72), and the
+  counter is read just before and just after the second one. It runs after the index refresh check, so a new index
+  version does not cause a miss, and never prints the password. Verify: it passes with the system running, and fails
+  with `redis` stopped.
 - [ ] 1.7 Write ADR-0013 in `docs/adr/` with the `create-architectural-decision-record` skill (CS-01, CS-03, CS-07) and
   add it to the index. Update `README.md`: the diagram, the number of containers and ADRs, `REDIS_PASSWORD`, the cache
   and the status of the change. Update `CONTRIBUTE.md`: adding `REDIS_PASSWORD` to an existing `.env`, the steps for

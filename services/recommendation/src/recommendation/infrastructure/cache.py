@@ -1,4 +1,4 @@
-"""In-memory LRU caches with TTL for recommendation results and preference embeddings (SR-12)."""
+"""In-memory LRU caches with TTL for recommendation results and preference embeddings (SR-12, CS-08)."""
 
 from collections import OrderedDict
 from collections.abc import Callable
@@ -12,6 +12,9 @@ DEFAULT_RESULT_TTL = timedelta(minutes=30)
 DEFAULT_EMBEDDING_TTL = timedelta(hours=24)
 DEFAULT_MAX_RESULTS = 1000
 DEFAULT_MAX_EMBEDDINGS = 500
+
+# The fields of a ResultKey, with the preference text normalized.
+_NormalizedResultKey = tuple[str, frozenset[str], str | None, str, int]
 
 
 def _default_clock() -> datetime:
@@ -57,7 +60,7 @@ class _TTLLRUCache[K, V]:
 
 
 class InMemoryRecommendationCache:
-    """Process-memory implementation of RecommendationCache (SR-12)."""
+    """Process-memory implementation of RecommendationCache (SR-12). It never raises CacheUnavailable."""
 
     def __init__(
         self,
@@ -68,30 +71,31 @@ class InMemoryRecommendationCache:
         result_ttl: timedelta = DEFAULT_RESULT_TTL,
         embedding_ttl: timedelta = DEFAULT_EMBEDDING_TTL,
     ) -> None:
-        self._results: _TTLLRUCache[tuple[str, frozenset[str], str | None, int], RecommendationList] = (
-            _TTLLRUCache(max_results, result_ttl, clock)
+        self._results: _TTLLRUCache[_NormalizedResultKey, RecommendationList] = _TTLLRUCache(
+            max_results, result_ttl, clock
         )
         self._embeddings: _TTLLRUCache[tuple[str, str], Vector] = _TTLLRUCache(
             max_embeddings, embedding_ttl, clock
         )
 
-    def get_result(self, key: ResultKey) -> RecommendationList | None:
+    async def get_result(self, key: ResultKey) -> RecommendationList | None:
         return self._results.get(self._result_key(key))
 
-    def put_result(self, key: ResultKey, result: RecommendationList) -> None:
+    async def put_result(self, key: ResultKey, result: RecommendationList) -> None:
         self._results.put(self._result_key(key), result)
 
-    def get_embedding(self, model_id: str, text: PreferenceText) -> Vector | None:
+    async def get_embedding(self, model_id: str, text: PreferenceText) -> Vector | None:
         return self._embeddings.get((model_id, text.value.casefold()))
 
-    def put_embedding(self, model_id: str, text: PreferenceText, vector: Vector) -> None:
+    async def put_embedding(self, model_id: str, text: PreferenceText, vector: Vector) -> None:
         self._embeddings.put((model_id, text.value.casefold()), vector)
 
     @staticmethod
-    def _result_key(key: ResultKey) -> tuple[str, frozenset[str], str | None, int]:
+    def _result_key(key: ResultKey) -> _NormalizedResultKey:
         return (
             key.sub,
             frozenset(str(eid) for eid in key.bought_event_ids),
             _normalize_text(key.preference_text),
+            key.embedding_model_id,
             key.index_version,
         )

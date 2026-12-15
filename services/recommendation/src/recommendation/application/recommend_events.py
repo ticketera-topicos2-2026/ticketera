@@ -1,11 +1,12 @@
 """RecommendEvents use case (tasks 4.2, 4.4, 4.6, 4.8, 4.10)."""
 
 import asyncio
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 
 from recommendation.application.ports import (
     MAX_BOUGHT_TITLES,
+    CacheUnavailable,
     Caller,
     ChatModel,
     EmbeddingModel,
@@ -61,6 +62,37 @@ def _alternate(
     return result
 
 
+class _RequestCache:
+    """The cache as one request uses it (CS-03): each call has a time limit, a failure counts as a miss, and
+    after the first failure the request makes no more calls. Without a cache, every read is a miss."""
+
+    def __init__(self, cache: RecommendationCache | None, timeout: float) -> None:
+        self._cache = cache
+        self._timeout = timeout
+
+    async def get_result(self, key: ResultKey) -> RecommendationList | None:
+        return await self._call(lambda cache: cache.get_result(key))
+
+    async def put_result(self, key: ResultKey, result: RecommendationList) -> None:
+        await self._call(lambda cache: cache.put_result(key, result))
+
+    async def get_embedding(self, model_id: str, text: PreferenceText) -> Vector | None:
+        return await self._call(lambda cache: cache.get_embedding(model_id, text))
+
+    async def put_embedding(self, model_id: str, text: PreferenceText, vector: Vector) -> None:
+        await self._call(lambda cache: cache.put_embedding(model_id, text, vector))
+
+    async def _call[T](self, operation: Callable[[RecommendationCache], Awaitable[T]]) -> T | None:
+        if self._cache is None:
+            return None
+        try:
+            async with asyncio.timeout(self._timeout):
+                return await operation(self._cache)
+        except (TimeoutError, CacheUnavailable):
+            self._cache = None
+            return None
+
+
 class RecommendEvents:
     """Recommends up to 5 upcoming events using purchase history, preference text, or upcoming fallback."""
 
@@ -76,6 +108,7 @@ class RecommendEvents:
         order_history_timeout: float = 2.0,
         embedding_timeout: float = 2.0,
         chat_timeout: float = 4.5,
+        cache_timeout: float = 0.2,
     ) -> None:
         self._index_store = index_store
         self._order_history = order_history
@@ -86,6 +119,7 @@ class RecommendEvents:
         self._order_history_timeout = order_history_timeout
         self._embedding_timeout = embedding_timeout
         self._chat_timeout = chat_timeout
+        self._cache_timeout = cache_timeout
 
     async def execute(
         self, caller: Caller, preference_text: PreferenceText | str | None = None
@@ -96,6 +130,7 @@ class RecommendEvents:
             else PreferenceText.parse(preference_text)
         )
         now = self._clock()
+        cache = _RequestCache(self._cache, self._cache_timeout)
         snapshot = await self._index_store.current()
 
         unique_bought_ids: list[EventId] = []
@@ -112,10 +147,11 @@ class RecommendEvents:
             sub=caller.sub,
             bought_event_ids=frozenset(unique_bought_ids),
             preference_text=pref,
+            embedding_model_id=self._embedding_model.model_id,
             index_version=snapshot.version,
         )
-        if not order_history_failed and self._cache is not None:
-            cached = self._cache.get_result(result_key)
+        if not order_history_failed:
+            cached = await cache.get_result(result_key)
             if cached is not None and all(item.event.starts_at > now for item in cached.items):
                 return cached
 
@@ -129,17 +165,16 @@ class RecommendEvents:
         pref_vector: Vector | None = None
         embedding_failed = False
         if pref is not None:
-            if self._cache is not None:
-                pref_vector = self._cache.get_embedding(self._embedding_model.model_id, pref)
+            pref_vector = await cache.get_embedding(self._embedding_model.model_id, pref)
             if pref_vector is None:
                 try:
                     async with asyncio.timeout(self._embedding_timeout):
                         pref_vector = await self._embedding_model.embed_text(pref)
-                    if self._cache is not None:
-                        self._cache.put_embedding(self._embedding_model.model_id, pref, pref_vector)
                 except (TimeoutError, ModelUnavailable):
                     embedding_failed = True
-                    pref_vector = None
+                else:
+                    # Outside the try: a failed write must not discard the vector.
+                    await cache.put_embedding(self._embedding_model.model_id, pref, pref_vector)
 
         has_history = len(history_entries) > 0
 
@@ -186,7 +221,7 @@ class RecommendEvents:
             basis=basis,
             items=tuple(Recommendation(event=ev, explanation=explanations.get(ev.event_id)) for ev in events),
         )
-        if self._cache is not None and not order_history_failed and not embedding_failed and not chat_failed:
-            self._cache.put_result(result_key, result)
+        if not order_history_failed and not embedding_failed and not chat_failed:
+            await cache.put_result(result_key, result)
 
         return result

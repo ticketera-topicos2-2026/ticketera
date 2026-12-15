@@ -37,10 +37,12 @@
   limit and the degraded mode in `RecommendEvents`, and the asynchronous in-memory adapter. Write the embedding
   outside the `try` that catches `TimeoutError` and `ModelUnavailable` of `embed_text`, so a failed write never
   discards a valid vector (review of #72). Verify: the tests of 1.2 pass, with `bin/lint` and `mypy`.
-- [ ] 1.4 Write the failing tests of the Redis adapter, with the `redis` marker and the rules of design, Test Strategy.
+- [x] 1.4 Write the failing tests of the Redis adapter, with the `redis` marker and the rules of design, Test Strategy.
   Run the contract suite against it, and check: both TTLs; an unreadable value counts as a miss; a stopped server and
-  one that never answers raise `CacheUnavailable` or reach the limit, without retries (CS-04); after a cancelled call,
-  the next one gets its own answer; errors and `repr` show no password. Add Req Cached results survive a restart of the
+  one that never answers raise `CacheUnavailable` or reach the limit, without retries (CS-04); a wrong password and a
+  host name that does not resolve, which is how a stopped container looks in Docker, raise `CacheUnavailable` without
+  retries too; after a cancelled call, the next one gets its own answer; errors, `repr` and logs show neither the
+  password nor the URL. Add Req Cached results survive a restart of the
   service - Scenario: Service restarted between two equal requests, and Req The cache stores no credentials or plain
   preference text - Scenario: Content of the cache after a request. Test the composition with and without `REDIS_URL`
   (CS-08). Verify: the new tests fail for the expected reason.

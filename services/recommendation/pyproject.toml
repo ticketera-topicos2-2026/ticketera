@@ -59,6 +59,9 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 # Tests must not write into the mounted folder (design, platform/local-environment).
 addopts = "-p no:cacheprovider"
+markers = [
+    "redis: needs the Redis of REDIS_URL; skipped when the variable is not set (e2-cache-strategy)",
+]
 
 # Coverage of the domain and application layers, which D-18 requires to be 80 % or more. "pytest --cov" (the
 # ticketera.test label, run by the quality job) measures it and fails below the minimum.

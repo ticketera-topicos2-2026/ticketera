@@ -1,8 +1,8 @@
 """Contract tests of the RecommendationCache port, shared by every cache (design, Test Strategy; CS-02,
 CS-05).
 
-The suite never names a concrete cache: the `cache` fixture opens one, empty, per test. Task 1.2 runs it
-against the in-memory cache; task 1.4 adds Redis with one more parameter of that fixture.
+The suite never names a concrete cache: the `cache` fixture opens one, empty, per test. It runs against the
+in-memory cache and against Redis, which needs REDIS_URL (tests/redis_support.py).
 
 The contract it fixes:
 - A key that was never written is a miss, and a later write replaces the earlier value.
@@ -22,6 +22,7 @@ import pytest
 
 from recommendation.domain.models import Basis, EventId, PreferenceText, Recommendation, RecommendationList
 from tests.builders import catalog_event
+from tests.redis_support import redis_space
 
 if TYPE_CHECKING:
     from recommendation.application.ports import RecommendationCache, ResultKey
@@ -59,7 +60,18 @@ async def _in_memory() -> AsyncIterator["RecommendationCache"]:
     yield InMemoryRecommendationCache()
 
 
-@pytest.fixture(params=[pytest.param(_in_memory, id="memory")])
+@asynccontextmanager
+async def _redis() -> AsyncIterator["RecommendationCache"]:
+    async with redis_space() as space:
+        yield space.open_cache()
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(_in_memory, id="memory"),
+        pytest.param(_redis, id="redis", marks=pytest.mark.redis),
+    ]
+)
 async def cache(request: pytest.FixtureRequest) -> AsyncIterator["RecommendationCache"]:
     open_cache: CacheOpener = request.param
     async with open_cache() as opened:

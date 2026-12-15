@@ -1,0 +1,34 @@
+meta {
+  name: The bought event is no longer recommended
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{recommendationUrl}}/recommendations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{clientToken}}
+}
+
+tests {
+  test("the bought event is not in the list", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.items.map((item) => item.event_id)).to.not.include(bru.getVar("recommendedEventId"));
+  });
+
+  test("the list is still based on the orders", function () {
+    expect(res.body.basis).to.equal("HISTORY");
+  });
+}
+
+docs {
+  Req: Past and already bought events are never recommended.
+  Scenario: Event bought after a cached result.
+
+  The same request as test 01, whose result the service keeps for 30 minutes. The cache itself is not visible through
+  the gateway: the unit tests of the service check it.
+}

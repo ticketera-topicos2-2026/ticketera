@@ -15,6 +15,7 @@ const SERVICE_DESCRIPTIONS: Record<string, string> = {
   catalog: "Catálogo de eventos",
   sales: "Ventas y entradas",
   payments: "Pagos",
+  recommendation: "Recomendaciones de eventos",
 };
 
 export interface AppProps {

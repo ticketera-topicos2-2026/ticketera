@@ -1,0 +1,40 @@
+meta {
+  name: CLIENT buys the recommended event
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{salesUrl}}/events/{{recommendedEventId}}/orders
+  body: json
+  auth: bearer
+}
+
+headers {
+  Idempotency-Key: {{$randomUUID}}
+}
+
+auth:bearer {
+  token: {{clientToken}}
+}
+
+body:json {
+  {
+    "seat_ids": ["{{seatId}}"]
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.event_id: eq {{recommendedEventId}}
+  res.body.status: eq "CONFIRMED"
+}
+
+docs {
+  Req: Past and already bought events are never recommended.
+  Scenario: Event bought after a cached result.
+
+  Buys the last event of the list of test 01, the least similar one, so the best matches stay for the next runs. The
+  idempotency key is new on every run: with a fixed one, only the first run would buy. See test 01 for how many runs a
+  clean database allows.
+}

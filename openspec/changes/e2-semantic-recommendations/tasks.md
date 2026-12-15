@@ -335,56 +335,61 @@
   the gateway; the smoke test passes; coverage stays at 80 % or more.
 ## 5. Integration (A, Fri 2026-12-11)
 
-- [ ] 5.1 Write ADR-0012, `docs/adr/adr-0012-recomendaciones-semanticas.md`, with the
+- [x] 5.1 Write ADR-0012, `docs/adr/adr-0012-recomendaciones-semanticas.md`, with the
   `create-architectural-decision-record` skill: the embedded vector store as an exception to ADR-0004, the external
   model provider, and the index fed by the public catalog API instead of domain events (SR-03, SR-04, SR-08; D-26,
   D-27); add it to the index in `docs/adr/README.md`. Verify: the links of `design.md` to ADR-0012 resolve, and the ADR
   is in the index.
-- [ ] 5.2 [unit] Update the Vitest tests of `checkServiceHealth` and `App` (red) so the status page shows four
+- [x] 5.2 [unit] Update the Vitest tests of `checkServiceHealth` and `App` (red) so the status page shows four
   services (Req The status page shows the health of every backend service - Scenarios: All services healthy; One
   service unhealthy; One service stopped). Verify: `docker compose run --rm frontend npx vitest run` fails.
-- [ ] 5.3 Add `recommendation` to `BACKEND_SERVICES` and a Spanish description to `SERVICE_DESCRIPTIONS`. Verify: the
+- [x] 5.3 Add `recommendation` to `BACKEND_SERVICES` and a Spanish description to `SERVICE_DESCRIPTIONS`. Verify: the
   tests of 5.2 pass; `npx eslint .` and `npx tsc --noEmit` pass.
-- [ ] 5.4 [integration] Add to `tests/smoke/recommendation-checks.sh`: a `CLIENT` request through the gateway leaves a
+- [x] 5.4 [integration] Add to `tests/smoke/recommendation-checks.sh`: a `CLIENT` request through the gateway leaves a
   gateway, a `recommendation` and a `sales` line with the same correlation id (Req Calls to other services carry the
   correlation id - Scenario: Request followed into sales); the `catalog` lines of the index refresh have a `null`
   correlation id (Scenario: Index refresh). Verify: the smoke test passes locally and in CI.
-- [ ] 5.5 [bruno] Write `tests/api/recommendation/`, run after the seed: `CLIENT` gets `200` with at most 5 events and
+- [x] 5.5 [bruno] Write `tests/api/recommendation/`, run after the seed: `CLIENT` gets `200` with at most 5 events and
   every field of the contract; `EVENT_OWNER` and `ADMIN` get `403` and a request without a token `401` (Req Only a
   CLIENT gets recommendations - all scenarios); 200 characters give `200` and 201 give `422` naming `preference_text`
   (Req The preference text has at most 200 characters - Scenarios: Text at the limit; Text over the limit); the
   `CLIENT` buys a recommended event, asks again and no longer gets it (Req Past and already bought events are never
   recommended - Scenario: Event bought after a cached result). Verify: `tests/api/run.sh seed` and
   `tests/api/run.sh recommendation` pass.
-- [ ] 5.6 [manual] Write `tests/smoke/measure-recommendation-latency.sh`, like `measure-catalog-latency.sh`, and run it:
+- [x] 5.6 [manual] Write `tests/smoke/measure-recommendation-latency.sh`, like `measure-catalog-latency.sh`, and run it:
   10 warm-up and 100 sequential equal requests as the `CLIENT` test user (Req Cached recommendations are answered
   quickly - Scenario: Cached latency measured on a development machine, 95th percentile at most 500 ms). Verify: the
   95th percentile and the machine are recorded in the team log.
-- [ ] 5.7 [manual] Write `tests/smoke/measure-sales-orders-latency.sh`, which gives a `CLIENT` 100 orders with fixed
+- [x] 5.7 [manual] Write `tests/smoke/measure-sales-orders-latency.sh`, which gives a `CLIENT` 100 orders with fixed
   idempotency keys, and run it: 10 warm-up and 100 sequential `GET /api/sales/orders?limit=100` (Req The order list is
   answered quickly - Scenario: Latency measured on a development machine, 95th percentile at most 300 ms). Verify: the
   95th percentile and the machine are recorded in the team log.
-- [ ] 5.8 [manual] With 100 published events, delete the index volume, start the service and time how long the index
+- [x] 5.8 [manual] With 100 published events, delete the index volume, start the service and time how long the index
   takes to hold the 100 events after the service becomes healthy, counted inside the container, with the fakes and
   with a real key (Req The index is built at startup - Scenario: First start, within 2 minutes). Verify: both times
   are recorded in the team log.
-- [ ] 5.9 [manual] With a real `GEMINI_API_KEY` only in `.env`: after a restart the events are indexed again with the
+- [x] 5.9 [manual] With a real `GEMINI_API_KEY` only in `.env`: after a restart the events are indexed again with the
   new model (Req Embeddings of different models are never mixed - Scenario: Model key added to a development
   environment); the `CLIENT` test user gets fitting Spanish explanations for `HISTORY`, `PREFERENCES` and
   `HISTORY_AND_PREFERENCES`; read the free-tier limits in AI Studio and confirm the batch size and the refresh interval
   (design, Open Questions). Verify: the results are recorded in the team log, without the key or any personal data.
-- [ ] 5.10 Update `CONTRIBUTE.md` (Spanish), from A's notes and the parts B and C wrote in the descriptions of their
+  **Outcome (2026-12-14): the explanations did not meet the goal.** Fitting ones: 1 of 5 for `HISTORY` (the other 4 were
+  `null`), 2 of 5 for `HISTORY_AND_PREFERENCES` (the other 3 said why the event does not fit) and 0 of 5 for
+  `PREFERENCES` (the chat model exceeded its 4.5 s limit). As expected: the basis of every answer, the new index, the
+  limits, and no key or personal data in the results. Issue #69 follows up on the explanations.
+- [x] 5.10 Update `CONTRIBUTE.md` (Spanish), from A's notes and the parts B and C wrote in the descriptions of their
   pull requests: what `recommendation` does, that it runs with fakes when `GEMINI_API_KEY` is empty, its lint and test
   commands and how to delete its index volume (A); how to load the seed data, how often the index is refreshed, and that
   adding the key and restarting the service indexes every event again (B); what the service sends to Gemini, why the
   preference text must never hold personal data, and how it answers when the quota runs out (C). Verify: a member other
   than A follows it on a running system.
-- [ ] 5.11 Update `README.md` (Spanish): the Stage II row of the stage table, the row of `e2-semantic-recommendations`
+  **Outcome (2026-12-14):** Followed by the author (A), not by another member, because of the delivery deadline.
+- [x] 5.11 Update `README.md` (Spanish): the Stage II row of the stage table, the row of `e2-semantic-recommendations`
   in the status table, the number of ADRs and of containers. Verify: reviewed in the pull request.
-- [ ] 5.12 Write the team log entry `docs/bitacora/2026-12-11-e2-semantic-recommendations.md` (Spanish): what was built,
+- [x] 5.12 Write the team log entry `docs/bitacora/2026-12-11-e2-semantic-recommendations.md` (Spanish): what was built,
   the measurements of 1.19 and 5.6 to 5.8, the manual check of 5.9, and who completed each part. Verify: the entry
   exists and follows the template of `docs/bitacora/README.md`.
-- [ ] 5.13 Check the whole change: `openspec validate e2-semantic-recommendations --strict` passes, coverage of
+- [x] 5.13 Check the whole change: `openspec validate e2-semantic-recommendations --strict` passes, coverage of
   `domain` and `application` is at least 80 % in `recommendation` and `sales` (D-18), and every task above is checked.
   Verify: the command output and the coverage reports are in the pull request description.
 

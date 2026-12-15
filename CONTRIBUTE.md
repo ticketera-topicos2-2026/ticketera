@@ -53,9 +53,9 @@ code .
 
 ## Levantar el sistema
 
-Todo corre en contenedores con `docker compose`, desde la raíz del repositorio (RB-09, D-12). Hoy el sistema tiene
-tres servicios: `database`, `identity` (Keycloak) y `gateway` (NGINX); los grupos 3 a 6 agregan `catalog`, el
-frontend, `sales` y `payments`.
+Todo corre en contenedores con `docker compose`, desde la raíz del repositorio (RB-09, D-12). El sistema tiene once
+contenedores: `database` (PostgreSQL), `identity` (Keycloak), `gateway` (NGINX), `frontend`, los servicios `catalog`,
+`sales`, `payments` y `recommendation`, y los tres de la bitácora de solicitudes, `loki`, `alloy` y `grafana`.
 
 ### Primera vez
 
@@ -79,15 +79,16 @@ frontend, `sales` y `payments`.
 
 3. Comprobá el resultado (con `GATEWAY_PORT=18080`, el valor de `.env.example`):
 
-   - `docker compose ps` muestra `database`, `identity` y `gateway` en `healthy`.
+   - `docker compose ps` muestra los once contenedores en `healthy`.
    - <http://127.0.0.1:18080/healthz> responde `200`.
    - <http://localhost:18080/auth/realms/ticketera/.well-known/openid-configuration> devuelve el documento de
      descubrimiento del realm `ticketera`.
    - <http://localhost:18080/auth/admin/> abre la consola de administración; entrá con
      `KC_BOOTSTRAP_ADMIN_USERNAME` y `KC_BOOTSTRAP_ADMIN_PASSWORD` de `.env`.
 
-El único puerto que se publica es el del gateway (`GATEWAY_PORT`), solo en `127.0.0.1`; la base de datos no
-publica puerto y se usa con `docker compose exec` (DS-10). Para entrar a `psql`:
+Solo publican un puerto, y solo en `127.0.0.1`, el gateway (`GATEWAY_PORT`), el frontend (`FRONTEND_PORT`) y Grafana
+(`GRAFANA_PORT`). Los servicios se usan a través del gateway, y la base de datos, con `docker compose exec` (DS-10).
+Para entrar a `psql`:
 
 ```bash
 docker compose exec database sh -c 'psql -U "$POSTGRES_USER" -d postgres'
@@ -137,6 +138,26 @@ El runner comparte la red del gateway, así que las colecciones llaman a `http:/
 Les pasa los tokens `ownerToken`, `otherOwnerToken`, `adminToken` y `clientToken`: tokens reales del cliente
 `ticketera-api-tests` (ver «Usuarios de prueba y tokens»).
 
+**Bruno se corre a mano: la CI no lo ejecuta.**
+
+**`recommendation` va después de `seed`.** La colección `seed` carga los datos de prueba y `recommendation` los usa:
+
+```bash
+tests/api/run.sh seed
+tests/api/run.sh recommendation
+```
+
+Cada corrida de `recommendation` compra un evento recomendado con `test-client`, y nada lo devuelve. Una base limpia
+que solo tiene la *seed* alcanza para **9 corridas**; la siguiente falla y explica por qué. Para volver a empezar:
+
+```bash
+docker compose down -v          # borra todos los datos: eventos, órdenes, realm, índice y bitácora
+docker compose up -d --wait
+tests/api/run.sh seed
+```
+
+Para no perder los datos, corré `tests/api/run.sh catalog`, que publica un evento más, y esperá un minuto.
+
 ### Catálogo de eventos e inventario de `sales`
 
 El catálogo (`e1-event-catalog`) describe la oferta y `sales` la vende: cada servicio tiene su base y ninguno lee
@@ -159,12 +180,118 @@ curl -X POST "http://localhost:18080/api/sales/events/<id del evento>/inventory"
 ```
 
 `GET /api/sales/events/<id>/seats` muestra después esos asientos como `AVAILABLE`. Las zonas no numeradas no se
-cargan todavía: `sales` vende solo asientos numerados en la Etapa I. Desde la Etapa II, el evento de integración
-`EventPublished` reemplaza esta carga manual.
+cargan todavía: `sales` vende solo asientos numerados en la Etapa I. La carga sigue siendo manual en la Etapa II:
+RabbitMQ y el evento de integración `EventPublished` quedaron fuera de su alcance (D-40).
 
 Pruebas del catálogo, como en `sales`: `docker compose run --rm catalog pytest` (unitarias, de integración contra
 PostgreSQL, de aceptación y de contrato), `docker compose run --rm catalog bin/lint` (Ruff e import-linter) y
 `docker compose run --rm catalog mypy`. `catalog` aplica sus migraciones al arrancar (`bin/run`).
+
+### Recomendaciones (`recommendation`)
+
+`GET /api/recommendation/recommendations` recomienda a un `CLIENT` hasta 5 eventos publicados que todavía no
+empezaron, y explica por qué encaja cada uno. Acepta un texto opcional, `preference_text`, de hasta 200 caracteres. El
+campo `basis` dice en qué se basa la lista:
+
+| `basis` | Cuándo |
+|---|---|
+| `HISTORY` | El `CLIENT` compró eventos y no mandó texto |
+| `PREFERENCES` | Mandó un texto y no tiene compras |
+| `HISTORY_AND_PREFERENCES` | Tiene compras y mandó un texto |
+| `UPCOMING` | No tiene compras ni mandó texto: son los próximos eventos, sin explicación |
+
+El servicio lee los eventos de la API pública de `catalog` y las compras de `GET /orders` de `sales`, con el token del
+usuario. No tiene base en PostgreSQL: guarda un índice de Chroma, que corre dentro del propio proceso, en el volumen
+`ticketera-recommendation-index`. Las decisiones están en
+[ADR-0012](docs/adr/adr-0012-recomendaciones-semanticas.md) y el detalle, en el
+[design del change](openspec/changes/e2-semantic-recommendations/design.md).
+
+**Sin clave de Gemini.** Con `GEMINI_API_KEY` vacía, como en `.env.example` y en la CI, el servicio usa modelos falsos
+y deterministas: no sale a Internet, busca por palabras clave y arma las explicaciones con una frase fija. Alcanza
+para desarrollar y para todas las pruebas.
+
+**Con clave de Gemini.** Creá una clave en [Google AI Studio](https://aistudio.google.com/), ponela en
+`GEMINI_API_KEY`, solo en tu `.env`, y volvé a crear el contenedor. `docker compose restart` no alcanza, porque no
+vuelve a leer `.env`:
+
+```bash
+docker compose up -d --wait recommendation
+```
+
+Al cambiar de modelo, el servicio indexa de nuevo todos los eventos publicados en un índice aparte: nunca mezcla los
+de un modelo con los del otro. Eso cuesta una solicitud por evento publicado, de las 1000 diarias del plan gratuito.
+Para saber cuál está en uso, sin mostrar la clave:
+
+```bash
+docker compose exec recommendation sh -c '[ -n "$GEMINI_API_KEY" ] && echo Gemini || echo "modelos falsos"'
+```
+
+Para usar los modelos falsos sin sacar la clave de `.env`, anteponé la variable vacía. Hacelo en cada `up`: sin ella,
+Compose vuelve a crear el contenedor con la clave.
+
+```bash
+GEMINI_API_KEY= docker compose up -d --wait
+```
+
+**Datos de prueba.** `tests/api/run.sh seed` crea y publica 11 eventos con su inventario, y hace 2 compras de
+conciertos de rock con `test-client`. Se puede correr más de una vez: no duplica nada.
+
+**El índice.** Se arma al arrancar y se actualiza cada 60 segundos, así que un evento nuevo tarda cerca de un minuto
+en poder recomendarse. Si `catalog` no responde, el índice queda como estaba. Para borrarlo y que se arme de nuevo:
+
+```bash
+docker compose rm --stop --force recommendation
+docker volume rm ticketera_ticketera-recommendation-index
+GEMINI_API_KEY= docker compose up -d --wait recommendation
+```
+
+Con `GEMINI_API_KEY=` adelante, el índice se arma con los modelos falsos aunque haya una clave en `.env`. Para armarlo
+con Gemini, sacalo. El prefijo `ticketera_` es el nombre del proyecto de Compose, que sale de la carpeta del clon. Lo
+único que no se recupera son los eventos que ya pasaron: `catalog` no los lista, y dejan de contar en el historial. Si
+después el gateway responde `502`, corré `docker compose restart gateway`.
+
+**Qué se manda a Gemini.** Solo con una clave configurada:
+
+- los datos públicos de los eventos: id, título, tipo, descripción, participantes y lugar;
+- el texto de preferencia, tal como lo escribió el usuario;
+- los títulos de hasta 3 eventos comprados, para explicar las recomendaciones.
+
+Nunca se mandan el id del usuario, sus órdenes, importes, códigos de ticket ni tokens. Pero el servicio **no revisa el
+texto de preferencia**, y el plan gratuito permite que Google use lo que recibe: nunca escribas ahí datos personales,
+tuyos ni de otra persona, y probá solo con los usuarios de prueba.
+
+**Si Gemini no responde o se acaba la cuota.** El servicio sigue respondiendo `200` y no reintenta dentro de la misma
+solicitud:
+
+| Qué falla | Qué pasa |
+|---|---|
+| Las explicaciones (error, cuota o más de 4,5 s) | Los mismos eventos, con `explanation` en `null` |
+| La búsqueda por el texto de preferencia | Recomienda como si no se hubiera mandado el texto |
+| La indexación de eventos | Los que faltan se intentan de nuevo en la actualización siguiente |
+
+Los resultados de una falla no se guardan en la cache; los demás, 30 minutos. El plan gratuito admite, por minuto, 100
+textos para indexar y buscar, y 15 pedidos de explicaciones; todos los límites están en el design (*Open Questions*).
+Con Gemini, algunas explicaciones pueden faltar o no ser adecuadas: es un problema conocido (#69).
+
+**Si `sales` no responde.** El servicio recomienda como si el `CLIENT` no tuviera compras, así que puede recomendar un
+evento que ya compró. Es una limitación conocida (ADR-0012, NEG-008).
+
+**Pruebas.** No necesitan la clave ni el sistema levantado; las que usan Chroma trabajan en una carpeta temporal,
+nunca en el volumen:
+
+```bash
+docker compose run --rm --no-deps recommendation pytest --cov
+docker compose run --rm --no-deps recommendation bin/lint
+docker compose run --rm --no-deps recommendation mypy
+```
+
+Con el sistema levantado y la *seed* cargada, dos scripts miden los tiempos de respuesta que pide la spec. No corren
+en la CI. El segundo le deja 100 órdenes más a `test-client`:
+
+```bash
+tests/smoke/measure-recommendation-latency.sh
+tests/smoke/measure-sales-orders-latency.sh
+```
 
 ### Día a día
 
@@ -175,10 +302,13 @@ PostgreSQL, de aceptación y de contrato), `docker compose run --rm catalog bin/
 | Reconstruir las imágenes y renovar los volúmenes anónimos (por ejemplo, después de cambiar las dependencias de un servicio: evita un `node_modules` viejo) | `docker compose up -d --build -V` |
 | Detener sin borrar datos | `docker compose down` |
 | Reiniciar el gateway | `docker compose restart gateway` |
+| Cargar datos de prueba | `tests/api/run.sh seed` |
+| Borrar solo el índice de recomendaciones | Ver «Recomendaciones (`recommendation`)» |
 | Empezar de cero, borrando la base de datos y el realm | `docker compose down -v` |
 
 `docker compose down -v` borra el volumen `ticketera-db-data`: las bases de todos los servicios y el realm
-importado. Es el comando que hace falta cuando:
+importado. También borra el índice de recomendaciones, que se arma solo al volver a levantar el sistema. Es el comando
+que hace falta cuando:
 
 - cambió `infra/keycloak/ticketera-realm.json`: Keycloak importa el realm solo si no existe, así que un cambio
   no llega a un entorno que ya lo tiene;
@@ -307,9 +437,10 @@ realm, como se explica a continuación.
 usuarios de prueba, las contraseñas nuevas de `.env` o cualquier cambio de `infra/keycloak/ticketera-realm.json`
 llegan a tu entorno solo con `docker compose down -v` y `docker compose up -d --wait`. `-v` borra los volúmenes
 `ticketera-db-data` (las bases de todos los servicios: eventos, inventario, órdenes, y el realm con sus sesiones),
-`ticketera-loki-data` y `ticketera-alloy-data` (la bitácora guardada en Loki). Lo que hayas cargado a mano se
-pierde. Si `up --wait` falla con `ticketera-alloy-1` en `unhealthy`, algo que pasa en un arranque en frío, corré
-`docker compose restart alloy` (ver «Bitácora de solicitudes y Grafana»).
+`ticketera-recommendation-index` (el índice de recomendaciones), y `ticketera-loki-data` y `ticketera-alloy-data` (la
+bitácora guardada en Loki). Lo que hayas cargado a mano se pierde. Si `up --wait` falla con `ticketera-alloy-1` en
+`unhealthy`, algo que pasa en un arranque en frío, corré `docker compose restart alloy` (ver «Bitácora de solicitudes
+y Grafana»).
 
 **Un token para una prueba manual.** El cliente `ticketera-api-tests` existe solo para las pruebas: acepta usuario y
 contraseña y sus tokens duran 60 s (los del frontend, 5 minutos). Para no dejar la contraseña ni el token en la línea

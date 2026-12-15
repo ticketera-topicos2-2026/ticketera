@@ -1,0 +1,35 @@
+meta {
+  name: Preference text over the limit
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{recommendationUrl}}/recommendations?preference_text={{preferenceText}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{clientToken}}
+}
+
+script:pre-request {
+  bru.setVar("preferenceText", "a".repeat(201));
+}
+
+assert {
+  res.status: eq 422
+}
+
+tests {
+  test("the error names preference_text", function () {
+    expect(res.body.detail.map((error) => error.loc)).to.deep.equal([["query", "preference_text"]]);
+  });
+}
+
+docs {
+  Req: The preference text has at most 200 characters.
+  Scenario: Text over the limit. That no model receives a request is not visible through the gateway: the unit and
+  acceptance tests of the service check it.
+}

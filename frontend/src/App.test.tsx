@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 const API_BASE_URL = "http://gateway.test:18080";
-const SERVICES = ["catalog", "sales", "payments"] as const;
+const SERVICES = ["catalog", "sales", "payments", "recommendation"] as const;
 
 type Service = (typeof SERVICES)[number];
 type Behavior = number | "network-error" | "no-answer";
@@ -58,10 +58,10 @@ afterEach(() => {
 });
 
 describe("status page", () => {
-  it("shows catalog, sales and payments as healthy when every service answers 200", async () => {
+  it("shows catalog, sales, payments and recommendation as healthy when every service answers 200", async () => {
     // Req: The status page shows the health of every backend service. Scenario: All services healthy.
     vi.useFakeTimers();
-    stubGateway({ catalog: 200, sales: 200, payments: 200 });
+    stubGateway({ catalog: 200, sales: 200, payments: 200, recommendation: 200 });
 
     render(<App apiBaseUrl={API_BASE_URL} />);
     await advance(0);
@@ -69,13 +69,27 @@ describe("status page", () => {
     for (const service of SERVICES) {
       expectHealth(service, "Disponible");
     }
+    // These services and no other.
+    expect(screen.getAllByRole("listitem")).toHaveLength(SERVICES.length);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("describes the recommendation service in Spanish", async () => {
+    // Req: The status page shows the health of every backend service. Scenario: All services healthy, the
+    // description of the card: without one, the page falls back to "Servicio".
+    vi.useFakeTimers();
+    stubGateway({ catalog: 200, sales: 200, payments: 200, recommendation: 200 });
+
+    render(<App apiBaseUrl={API_BASE_URL} />);
+    await advance(0);
+
+    expect(within(serviceItem("recommendation")).getByText("Recomendaciones de eventos")).toBeInTheDocument();
   });
 
   it("requests the health of each service through the gateway, each with its own AbortController", async () => {
     // DS-15: one AbortController per request, so one slow service does not delay the others.
     vi.useFakeTimers();
-    const fetchMock = stubGateway({ catalog: 200, sales: 200, payments: 200 });
+    const fetchMock = stubGateway({ catalog: 200, sales: 200, payments: 200, recommendation: 200 });
 
     render(<App apiBaseUrl={API_BASE_URL} />);
     await advance(0);
@@ -92,7 +106,7 @@ describe("status page", () => {
   it("shows sales as unhealthy when it answers 503 and the others as healthy", async () => {
     // Req: The status page shows the health of every backend service. Scenario: One service unhealthy.
     vi.useFakeTimers();
-    stubGateway({ catalog: 200, sales: 503, payments: 200 });
+    stubGateway({ catalog: 200, sales: 503, payments: 200, recommendation: 200 });
 
     render(<App apiBaseUrl={API_BASE_URL} />);
     await advance(0);
@@ -100,13 +114,14 @@ describe("status page", () => {
     expectHealth("sales", "No disponible");
     expectHealth("catalog", "Disponible");
     expectHealth("payments", "Disponible");
+    expectHealth("recommendation", "Disponible");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows payments as unhealthy when the gateway answers 502 for it and the others as healthy", async () => {
     // Req: The status page shows the health of every backend service. Scenario: One service stopped.
     vi.useFakeTimers();
-    stubGateway({ catalog: 200, sales: 200, payments: 502 });
+    stubGateway({ catalog: 200, sales: 200, payments: 502, recommendation: 200 });
 
     render(<App apiBaseUrl={API_BASE_URL} />);
     await advance(0);
@@ -114,19 +129,21 @@ describe("status page", () => {
     expectHealth("payments", "No disponible");
     expectHealth("catalog", "Disponible");
     expectHealth("sales", "Disponible");
+    expectHealth("recommendation", "Disponible");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows a service that does not answer as unhealthy after 5 seconds, without delaying the others", async () => {
     // Req: Each health request of the status page has a time limit (5 seconds, DS-15).
     vi.useFakeTimers();
-    stubGateway({ catalog: 200, sales: "no-answer", payments: 200 });
+    stubGateway({ catalog: 200, sales: "no-answer", payments: 200, recommendation: 200 });
 
     render(<App apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     expectHealth("catalog", "Disponible");
     expectHealth("payments", "Disponible");
+    expectHealth("recommendation", "Disponible");
     expectHealth("sales", "Comprobando…");
 
     await advance(4_999);
@@ -140,7 +157,12 @@ describe("status page", () => {
   it("shows every service as unhealthy and a message when the gateway cannot be reached", async () => {
     // Req: The status page shows an unreachable gateway. Scenario: Gateway stopped.
     vi.useFakeTimers();
-    stubGateway({ catalog: "network-error", sales: "network-error", payments: "network-error" });
+    stubGateway({
+      catalog: "network-error",
+      sales: "network-error",
+      payments: "network-error",
+      recommendation: "network-error",
+    });
 
     render(<App apiBaseUrl={API_BASE_URL} />);
     await advance(0);
@@ -154,13 +176,15 @@ describe("status page", () => {
   it("does not report the gateway as unreachable when only one request fails at the network level", async () => {
     // Req: The status page shows an unreachable gateway: the message is for the gateway, not for one service.
     vi.useFakeTimers();
-    stubGateway({ catalog: 200, sales: 200, payments: "network-error" });
+    stubGateway({ catalog: 200, sales: 200, payments: "network-error", recommendation: 200 });
 
     render(<App apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     expectHealth("payments", "No disponible");
     expectHealth("catalog", "Disponible");
+    expectHealth("sales", "Disponible");
+    expectHealth("recommendation", "Disponible");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,20 @@
+meta {
+  name: Recommendations need a token
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{recommendationUrl}}/recommendations
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+}
+
+docs {
+  Req: Only a CLIENT gets recommendations.
+  Scenario: No token.
+}

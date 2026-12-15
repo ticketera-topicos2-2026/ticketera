@@ -17,7 +17,7 @@
 
 ## 1. Cache of recommendation in Redis (A)
 
-- [ ] 1.1 Add the `redis` service and the `cache` network to `docker-compose.yml`, as in design, Platform Changes; give
+- [x] 1.1 Add the `redis` service and the `cache` network to `docker-compose.yml`, as in design, Platform Changes; give
   `recommendation` its `REDIS_URL`, the `cache` network and `depends_on` with `service_started` (CS-07). Add
   `REDIS_PASSWORD` to `.env.example` and the `redis` package, pinned, to `pyproject.toml` and `uv.lock`. Verify:
   `docker compose config` names `REDIS_PASSWORD` when it is missing; the system starts healthy; the healthcheck fails

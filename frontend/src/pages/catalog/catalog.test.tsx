@@ -2,7 +2,7 @@
  * Screens of the event catalog (change e1-event-catalog, task 8.1; specs catalog/event-browsing and
  * catalog/event-management; mockups docs/mockups/catalog). The gateway is a stubbed fetch.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -45,7 +45,8 @@ describe("public catalog /events", () => {
     await screen.findByRole("heading", { name: "Noche de Tango en el Puerto" });
 
     await user.selectOptions(screen.getByLabelText("Tipo"), "CONCERT");
-    await user.type(screen.getByLabelText("Mes"), "2027-01");
+    // user-event types only into date and time inputs; a month input takes its value at once.
+    fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "2027-01" } });
     await user.click(screen.getByRole("button", { name: "Filtrar" }));
 
     await waitFor(() => {
@@ -179,7 +180,7 @@ describe("event form /manage/events/new and /manage/events/:eventId", () => {
     await renderApp("/manage/events/new", new FakeAuthClient(OWNER_SESSION));
     await user.type(await screen.findByLabelText("Título"), "Noche de Tango en el Puerto");
     await user.type(screen.getByLabelText("Organiza"), "Orquesta Típica Malvón");
-    await user.type(screen.getByLabelText("Fecha y hora de inicio"), "2027-01-09T20:00");
+    fireEvent.change(screen.getByLabelText("Fecha y hora de inicio"), { target: { value: "2027-01-09T20:00" } });
     await user.type(screen.getByLabelText("Nombre de la sede"), "Teatro del Lago");
     await user.type(screen.getByLabelText("Ciudad"), "Rosario");
     await user.click(screen.getByRole("button", { name: "Agregar zona" }));
@@ -207,7 +208,11 @@ describe("event form /manage/events/new and /manage/events/:eventId", () => {
 
   it("shows the 409 message when the draft changed since it was read", async () => {
     // Req catalog/event-management: A replacement with a stale version is rejected (409).
-    stubFetch((url, init) => (init?.method === "PUT" ? json({ detail: "stale" }, 409) : json(managedEvent())));
+    stubFetch((url, init) =>
+      init?.method === "PUT" && url.pathname === `/api/catalog/manage/events/${EVENT_ID}`
+        ? json({ detail: "stale" }, 409)
+        : json(managedEvent()),
+    );
     const user = userEvent.setup();
 
     await renderApp(`/manage/events/${EVENT_ID}`, new FakeAuthClient(OWNER_SESSION));

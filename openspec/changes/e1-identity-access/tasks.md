@@ -247,17 +247,18 @@
   ends the session at the identity service - Scenarios: User signs out, No token in the sign-out address). Verify:
   the tests fail.
 - [x] 2.12 [P2] Implement `signOut()` with the hidden form `POST` (IA-15). Verify: the tests of 2.11 pass.
-- [ ] 2.13 [P2] Write the renewal tests (red): when the access token is about to expire, a new one is obtained,
+- [x] 2.13 [P2] Write the renewal tests (red): when the access token is about to expire, a new one is obtained,
   the page stays as it was and the next call carries it; when renewal fails, the session is cleared and a sign-in
   starts (Req user-authentication: The session is renewed without interrupting the user - both scenarios).
   Verify: the tests fail.
-- [ ] 2.14 [P2] Enable refresh-token renewal 60 s before expiry and handle its failure (IA-14). Verify: the tests
+- [x] 2.14 [P2] Enable refresh-token renewal 60 s before expiry and handle its failure (IA-14). Verify: the tests
   of 2.13 pass.
-- [ ] 2.15 [P2] Write the reload tests (red): after a reload, the provider runs a silent sign-in and restores the
+- [x] 2.15 [P2] Write the reload tests (red): after a reload, the provider runs a silent sign-in and restores the
   session; when it fails, a public page stays as it is with no prompt, and a protected page starts a sign-in
   (IA-14). Verify: the tests fail.
-- [ ] 2.16 [P2] Implement the silent sign-in in a hidden frame with the `/silent-callback` route, and the fallback
-  to a top-level redirect with `prompt=none` (IA-14). Verify: the tests of 2.15 pass.
+- [x] 2.16 [P2] Implement the silent sign-in in a hidden frame with the `/silent-callback` route, and the fallback
+  to a top-level redirect with `prompt=none` (IA-14). Verify: the tests of 2.15 pass. Done by B (D-45): the fallback
+  is the ordinary sign-in redirect of the protected page, which the identity session answers without a prompt.
 - [ ] 2.17 [P2] Write the Bruno runner and the token part of the collection: `tests/api/package.json` and its
   lockfile pinning `@usebruno/cli`; `tests/api/identity/` with a `local` environment that reads the passwords from
   environment variables; requests for a token per test user with tests for `sub` and `realm_access.roles` (Req

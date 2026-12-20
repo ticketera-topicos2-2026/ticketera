@@ -33,14 +33,19 @@ export class FakeAuthClient implements AuthClient {
   callbackResult: SignInResult | Error = new Error("No matching state found in storage");
 
   restore = vi.fn(async (): Promise<Session | null> => this.restored);
-  signIn = vi.fn(async (_returnTo: string): Promise<void> => undefined);
-  completeSignIn = vi.fn(async (_url: string): Promise<SignInResult> => {
+  signIn = vi.fn(async (returnTo: string): Promise<void> => {
+    void returnTo;
+  });
+  completeSignIn = vi.fn(async (url: string): Promise<SignInResult> => {
+    void url;
     if (this.callbackResult instanceof Error) {
       throw this.callbackResult;
     }
     return this.callbackResult;
   });
-  signOut = vi.fn(async (_session: Session): Promise<void> => undefined);
+  signOut = vi.fn(async (session: Session): Promise<void> => {
+    void session;
+  });
   clear = vi.fn(async (): Promise<void> => undefined);
 
   constructor(restored: Session | null = null) {

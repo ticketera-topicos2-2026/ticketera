@@ -211,20 +211,20 @@
   the existing Vitest tests pass in the container; the status page renders with the tokens.
 - [x] 2.2 [P2] Add the shadcn/ui components the screens use (button, card, alert, avatar or similar), inside the
   container (IA-16). Verify: lint, type check and build pass.
-- [ ] 2.3 [P2] Write the tests (red): the status page renders at `/` without starting a sign-in, and still renders
+- [x] 2.3 [P2] Write the tests (red): the status page renders at `/` without starting a sign-in, and still renders
   every service when the discovery request fails; the header shows a sign-in action and no user name to an
   anonymous user (Req user-authentication: The status page stays public - both scenarios; The frontend shows who is
   signed in - Scenario: Anonymous user). Verify: the tests fail with no router or provider.
-- [ ] 2.4 [P2] Add React Router (declarative mode), the layout with the header, and the `AuthProvider` with one
+- [x] 2.4 [P2] Add React Router (declarative mode), the layout with the header, and the `AuthProvider` with one
   `UserManager`, an in-memory user store and background initialization, configured from `VITE_OIDC_AUTHORITY` and
   `VITE_OIDC_CLIENT_ID` (IA-13, IA-14). Verify: the tests of 2.3 and the existing ones pass.
-- [ ] 2.5 [P2] Write the sign-in tests (red): an anonymous user opening `/account` is sent to the identity service
+- [x] 2.5 [P2] Write the sign-in tests (red): an anonymous user opening `/account` is sent to the identity service
   with `/account` as return address and comes back there; a non-relative return address leads to `/`; the callback
   with `access_denied` shows the error and a retry and leaves no session; a callback that matches no sign-in shows
   the error and leaves no session; the callback removes `code` and `state` from the address (Req
   user-authentication: A person signs in through the identity service - all scenarios). Verify: the tests fail.
-- [ ] 2.6 [P2] Implement `signIn(returnTo)` and the `/signin-callback` route (IA-13). Verify: the tests of 2.5 pass.
-- [ ] 2.7 [P2] Write the guard and page tests (red): the `CLIENT` user sees "My account" with its name and only the
+- [x] 2.6 [P2] Implement `signIn(returnTo)` and the `/signin-callback` route (IA-13). Verify: the tests of 2.5 pass.
+- [x] 2.7 [P2] Write the guard and page tests (red): the `CLIENT` user sees "My account" with its name and only the
   `CLIENT` role; the `ADMIN` user sees only `ADMIN`; default roles are not shown; an anonymous user does not see
   `/account` and no protected API call is made; with a test-only component behind `RequireRole("ADMIN")`, `CLIENT`
   and `EVENT_OWNER` see the access-denied page and no API call of that component is made, `ADMIN` sees it, and an
@@ -232,21 +232,21 @@
   user-authentication: Pages are guarded by session - both scenarios; Pages are guarded by role - all scenarios;
   The "My account" page shows the signed-in user - all scenarios; The frontend shows who is signed in - Scenario:
   Signed-in user). Verify: the tests fail.
-- [ ] 2.8 [P2] Implement `RequireAuth`, `RequireRole`, the access-denied page, the role filter on the ID token's
+- [x] 2.8 [P2] Implement `RequireAuth`, `RequireRole`, the access-denied page, the role filter on the ID token's
   `realm_access.roles`, the "My account" page at `/account` and the signed-in header, following the mockups.
   Verify: the tests of 2.7 pass.
-- [ ] 2.9 [P2] Write the API call tests (red): a protected call carries `Authorization: Bearer` and the current
+- [x] 2.9 [P2] Write the API call tests (red): a protected call carries `Authorization: Bearer` and the current
   access token; the status page's health calls carry no `Authorization` header, for an anonymous and a signed-in
   user; a `401` clears the session and starts a sign-in with the current page as return address; several
   concurrent `401` answers start it once (Req user-authentication: API calls carry the access token only where it
   is needed - all scenarios; A rejected token ends the frontend session - both scenarios). Verify: the tests fail.
-- [ ] 2.10 [P2] Implement `apiFetch` with the single-flight `401` handling. Verify: the tests of 2.9 pass.
-- [ ] 2.11 [P2] Write the sign-out tests (red): signing out removes the user from memory and submits a form `POST`
+- [x] 2.10 [P2] Implement `apiFetch` with the single-flight `401` handling. Verify: the tests of 2.9 pass.
+- [x] 2.11 [P2] Write the sign-out tests (red): signing out removes the user from memory and submits a form `POST`
   to the end-session endpoint with `id_token_hint`, `client_id` and `post_logout_redirect_uri` in the body; no URL
   requested contains a token; the user ends on a public page with no session (Req user-authentication: Signing out
   ends the session at the identity service - Scenarios: User signs out, No token in the sign-out address). Verify:
   the tests fail.
-- [ ] 2.12 [P2] Implement `signOut()` with the hidden form `POST` (IA-15). Verify: the tests of 2.11 pass.
+- [x] 2.12 [P2] Implement `signOut()` with the hidden form `POST` (IA-15). Verify: the tests of 2.11 pass.
 - [ ] 2.13 [P2] Write the renewal tests (red): when the access token is about to expire, a new one is obtained,
   the page stays as it was and the next call carries it; when renewal fails, the session is cleared and a sign-in
   starts (Req user-authentication: The session is renewed without interrupting the user - both scenarios).

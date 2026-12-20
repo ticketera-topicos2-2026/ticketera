@@ -1,10 +1,11 @@
 /** Renders the whole app at one address, with a fake identity service and a stubbed gateway. */
 import { act, render } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 
 import App from "@/App";
 import type { AuthClient } from "@/auth/types";
+import { LocationProbe } from "@/test/LocationProbe";
 
 export const API_BASE_URL = "http://gateway.test:18080";
 
@@ -26,12 +27,6 @@ export function stubFetch(handler: FetchHandler = () => new Response(null, { sta
 /** The fetch calls that are not health checks. */
 export function apiCalls(fetchMock: ReturnType<typeof stubFetch>) {
   return fetchMock.mock.calls.filter(([input]) => !/\/health$/.test(new URL(String(input)).pathname));
-}
-
-/** Shows the router's current address, so a test can check where the app navigated. */
-function LocationProbe() {
-  const location = useLocation();
-  return <output data-testid="location">{location.pathname + location.search}</output>;
 }
 
 export async function renderApp(path: string, client: AuthClient) {

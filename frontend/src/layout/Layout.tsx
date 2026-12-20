@@ -20,7 +20,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/events", label: "Eventos" },
   { to: "/recommendations", label: "Para vos", roles: ["CLIENT"] },
   { to: "/orders", label: "Mis compras", roles: ["CLIENT"] },
-  { to: "/manage/events", label: "Mis eventos", roles: ["EVENT_OWNER"] },
+  { to: "/manage/events", label: "Mis eventos", roles: ["EVENT_OWNER", "ADMIN"] },
   { to: "/", label: "Estado del sistema" },
 ];
 

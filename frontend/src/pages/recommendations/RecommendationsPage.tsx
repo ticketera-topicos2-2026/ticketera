@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { eventImage } from "@/lib/eventImages";
 import { EVENT_TYPE_LABELS, formatDate } from "@/lib/format";
 
 const MAX_PREFERENCE = 200;
@@ -92,8 +93,14 @@ export function RecommendationsPage() {
               {data.items.map((item) => (
                 <article
                   key={item.event_id}
-                  className="flex flex-col gap-2 rounded-card border border-border bg-card p-4 shadow-card"
+                  className="flex flex-col gap-2 overflow-hidden rounded-card border border-border bg-card p-4 shadow-card"
                 >
+                  <img
+                    src={eventImage(item.type, item.event_id)}
+                    alt=""
+                    loading="lazy"
+                    className="-mx-4 -mt-4 mb-1 aspect-video w-[calc(100%+2rem)] max-w-none object-cover"
+                  />
                   <Badge className="self-start">{EVENT_TYPE_LABELS[item.type]}</Badge>
                   <h2 className="font-heading text-lg font-bold leading-tight">{item.title}</h2>
                   <p className="flex items-center gap-1.5 text-sm text-muted-foreground">

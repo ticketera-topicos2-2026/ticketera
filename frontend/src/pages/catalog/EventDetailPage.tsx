@@ -8,6 +8,7 @@ import { useResource } from "@/api/useResource";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { eventImage } from "@/lib/eventImages";
 import { EVENT_TYPE_LABELS, MODALITY_LABELS, formatDate } from "@/lib/format";
 
 function ZoneSection({ zone }: { zone: Zone }) {
@@ -73,10 +74,18 @@ export function EventDetailPage() {
 
   return (
     <article className="py-8">
-      <div className="bg-brand rounded-card p-8 text-white">
-        <Badge className="bg-white/90">{EVENT_TYPE_LABELS[data.type]}</Badge>
-        <h1 className="mt-3 font-heading text-4xl font-extrabold">{data.title}</h1>
-        <p className="mt-2 opacity-90">Organiza {data.organizer_name}</p>
+      <div className="bg-brand relative overflow-hidden rounded-card text-white">
+        <img
+          src={eventImage(data.type, data.id)}
+          alt=""
+          className="absolute inset-0 size-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10" />
+        <div className="relative flex min-h-72 flex-col justify-end p-8">
+          <Badge className="self-start bg-white/90">{EVENT_TYPE_LABELS[data.type]}</Badge>
+          <h1 className="mt-3 font-heading text-4xl font-extrabold drop-shadow">{data.title}</h1>
+          <p className="mt-2 opacity-90">Organiza {data.organizer_name}</p>
+        </div>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">

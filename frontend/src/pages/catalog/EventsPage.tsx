@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
+import { eventImage } from "@/lib/eventImages";
 import { EVENT_TYPE_LABELS, MODALITY_LABELS, formatDate, monthRange, plural } from "@/lib/format";
 
 const PAGE_SIZE = 6;
@@ -35,7 +36,14 @@ function catalogQuery({ type, month, offset }: Filters): string {
 export function EventCard({ event }: { event: PublicEvent }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div className="bg-brand relative h-28">
+      <div className="bg-brand relative aspect-video">
+        <img
+          src={eventImage(event.type, event.id)}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 size-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" />
         <Badge className="absolute left-3 top-3 bg-white/90">{EVENT_TYPE_LABELS[event.type]}</Badge>
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">

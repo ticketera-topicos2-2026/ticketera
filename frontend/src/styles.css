@@ -1,28 +1,67 @@
 /*
- * Base style of the GoPass visual identity (D-38): palette, typography, rounded
- * cards with soft shadows and the primary-to-secondary gradient. Plain CSS: the component library arrives with the
- * first change with screens (D-16).
+ * GoPass visual identity (D-38) as Tailwind CSS 4 theme tokens (IA-16): palette, typography, radii and the
+ * primary-to-secondary gradient. The names shadcn/ui expects (primary, foreground, muted, border, ring...) map to the
+ * same palette. The plain classes below style the status page, which keeps its behavior.
  */
-:root {
+@import "tailwindcss";
+
+/* static: every token stays a CSS variable, also those only the plain classes and the logo read. */
+@theme static {
   --color-primary: #2563eb;
+  --color-primary-foreground: #ffffff;
   --color-secondary: #7c3aed;
+  --color-secondary-foreground: #ffffff;
   --color-background: #f8fafc;
+  --color-foreground: #111827;
   --color-surface: #ffffff;
+  --color-card: #ffffff;
+  --color-card-foreground: #111827;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #111827;
   --color-text: #111827;
   --color-text-muted: #64748b;
+  --color-muted: #f1f5f9;
+  --color-muted-foreground: #64748b;
+  --color-accent: #ede9fe;
+  --color-accent-foreground: #5b21b6;
+  --color-border: #e2e8f0;
+  --color-input: #e2e8f0;
+  --color-ring: #2563eb;
   --color-success: #22c55e;
   --color-warning: #f59e0b;
   --color-error: #ef4444;
-  --gradient-brand: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #ffffff;
 
   --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
 
   --radius-card: 20px;
   --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgb(17 24 39 / 4%), 0 8px 24px rgb(37 99 235 / 8%);
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
 
+  --shadow-card: 0 1px 2px rgb(17 24 39 / 4%), 0 8px 24px rgb(37 99 235 / 8%);
+}
+
+:root {
+  --gradient-brand: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
+  --font-body: var(--font-sans);
   color-scheme: light;
+}
+
+/* The brand gradient as a utility: bg-brand. */
+@utility bg-brand {
+  background-image: var(--gradient-brand);
+}
+
+@utility text-brand {
+  background-image: var(--gradient-brand);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
 }
 
 *,

@@ -205,11 +205,11 @@
 
 ## 2. Frontend and API tests (A, feature/e1-identity-access-frontend)
 
-- [ ] 2.1 [P2] Install the GoPass base inside the frontend container: Tailwind CSS 4 with `@tailwindcss/vite`, the
+- [x] 2.1 [P2] Install the GoPass base inside the frontend container: Tailwind CSS 4 with `@tailwindcss/vite`, the
   D-38 palette, gradient, radii and fonts as `@theme` tokens, shadcn/ui initialized with the `@/` alias, exact
   versions in `package.json` and the lockfile (IA-16, D-16, DS-25). Verify: `npm ci`, lint, type check, build and
   the existing Vitest tests pass in the container; the status page renders with the tokens.
-- [ ] 2.2 [P2] Add the shadcn/ui components the screens use (button, card, alert, avatar or similar), inside the
+- [x] 2.2 [P2] Add the shadcn/ui components the screens use (button, card, alert, avatar or similar), inside the
   container (IA-16). Verify: lint, type check and build pass.
 - [ ] 2.3 [P2] Write the tests (red): the status page renders at `/` without starting a sign-in, and still renders
   every service when the discovery request fails; the header shows a sign-in action and no user name to an

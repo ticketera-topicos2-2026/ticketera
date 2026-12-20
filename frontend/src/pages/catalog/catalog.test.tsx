@@ -36,6 +36,30 @@ describe("public catalog /events", () => {
     expect(screen.getByText("1 evento publicado")).toBeInTheDocument();
   });
 
+  it("shows a cover photo that matches the event type, the same one for the same event", async () => {
+    // Mockup catalog/01: each card has a cover; the catalog has no image field, so the type chooses the photo.
+    stubFetch((url) => {
+      if (url.pathname === "/api/catalog/events") {
+        return json(page([publicEvent(), publicEvent({ id: "e-2", title: "Clásico del Litoral", type: "SPORTS" })], 2));
+      }
+      return json(publicEventDetail());
+    });
+    const user = userEvent.setup();
+
+    await renderApp("/events", new FakeAuthClient());
+
+    const cover = (title: string) =>
+      screen.getByRole("heading", { name: title }).closest("article")?.querySelector("img")?.getAttribute("src");
+    await screen.findByRole("heading", { name: "Noche de Tango en el Puerto" });
+    expect(cover("Noche de Tango en el Puerto")).toMatch(/^\/images\/events\/concert-\d\.jpg$/);
+    expect(cover("Clásico del Litoral")).toMatch(/^\/images\/events\/sports-\d\.jpg$/);
+    const listCover = cover("Noche de Tango en el Puerto");
+
+    await user.click(screen.getByRole("link", { name: "Noche de Tango en el Puerto" }));
+    await screen.findByRole("heading", { level: 1, name: "Noche de Tango en el Puerto" });
+    expect(document.querySelector("article img")?.getAttribute("src")).toBe(listCover);
+  });
+
   it("filters by type and month", async () => {
     // Req catalog/event-browsing: The public catalog can be filtered by type and date.
     const fetchMock = stubFetch(() => json(page([publicEvent()], 1)));

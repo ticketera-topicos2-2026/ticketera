@@ -34,6 +34,7 @@ describe("recommendations /recommendations", () => {
     expect(within(first).getByText("Te gustan los conciertos de música en vivo.")).toBeInTheDocument();
     expect(within(first).getByRole("link", { name: "Ver evento" })).toHaveAttribute("href", `/events/${EVENT_ID}`);
     expect(screen.getByText(/tus compras y lo que te gusta/i)).toBeInTheDocument();
+    expect(first.querySelector("img")?.getAttribute("src")).toMatch(/^\/images\/events\/concert-\d\.jpg$/);
     // An event without explanation still shows.
     expect(screen.getByRole("heading", { name: "Festival Río Abierto" })).toBeInTheDocument();
   });

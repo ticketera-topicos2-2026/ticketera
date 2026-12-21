@@ -154,7 +154,7 @@ export function EventsPage() {
     <section className="py-8">
       <Hero />
 
-      <div role="group" aria-label="Categorías" className="mt-8 flex gap-3 overflow-x-auto pb-2">
+      <div role="group" aria-label="Categorías" className="-mx-2 mt-6 flex gap-3 overflow-x-auto px-2 py-2">
         {CATEGORIES.map(({ type, label, icon: Icon }) => {
           const active = filters.type === type;
           return (

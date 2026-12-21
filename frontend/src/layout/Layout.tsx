@@ -35,7 +35,7 @@ function Header() {
       <div className="mx-auto flex h-18 max-w-6xl items-center gap-6 px-4">
         <NavLink to="/events" className="flex items-center gap-2" aria-label="GoPass, inicio">
           <Logo size={32} />
-          <span className="font-heading text-2xl font-extrabold tracking-tight">
+          <span className="hidden font-heading text-2xl font-extrabold tracking-tight sm:inline">
             Go<span className="text-brand">Pass</span>
           </span>
         </NavLink>

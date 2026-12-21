@@ -72,7 +72,6 @@ export interface Order {
   currency: string;
   status: string;
   tickets: { ticket_id: string; seat_id: string; code: string }[];
-  created_at: string;
 }
 
 export interface OrderSummary {

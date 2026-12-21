@@ -8,7 +8,7 @@ import type { Order } from "@/api/types";
 import { useResource } from "@/api/useResource";
 import { Alert } from "@/components/ui/alert";
 import Logo from "@/components/Logo";
-import { ORDER_STATUS_LABELS, formatArs, formatDate } from "@/lib/format";
+import { ORDER_STATUS_LABELS, formatArs, plural } from "@/lib/format";
 import { EventTitle } from "@/pages/sales/OrdersPage";
 
 /** An order with its tickets /orders/:orderId (mockup sales/purchase_screens, confirmed order). */
@@ -51,7 +51,7 @@ export function OrderPage() {
         </h1>
       </div>
       <p className="mt-2 text-muted-foreground">
-        <EventTitle eventId={data.event_id} /> · {formatDate(data.created_at)}
+        <EventTitle eventId={data.event_id} /> · {plural(data.tickets.length, "entrada", "entradas")}
       </p>
 
       <ul className="mt-8 flex flex-col gap-5">

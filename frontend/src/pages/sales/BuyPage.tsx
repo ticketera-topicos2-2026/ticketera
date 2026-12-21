@@ -120,10 +120,10 @@ export function BuyPage() {
           ) : null}
           {byCategory(seats.data ?? []).map(([category, group]) => (
             <fieldset key={category} className="rounded-card border border-white bg-card p-5 shadow-card">
-              <legend className="rounded-full bg-accent px-3 py-1 font-heading text-sm font-bold text-accent-foreground">
+              <legend className="float-left rounded-full bg-accent px-3 py-1 font-heading text-sm font-bold text-accent-foreground">
                 {category} · {formatArs(group[0]?.price_centavos ?? 0)}
               </legend>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="clear-both flex flex-wrap gap-2 pt-3">
                 {group.map((seat) => {
                   const sold = seat.status === "SOLD";
                   const chosen = selected.includes(seat.seat_id);

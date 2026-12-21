@@ -65,6 +65,9 @@ describe("seat selection /events/:eventId/buy", () => {
     expect(await screen.findByRole("heading", { name: "Compra confirmada" })).toBeInTheDocument();
     expect(screen.getByText("TKT-AAA111")).toBeInTheDocument();
     expect(screen.getByText("TKT-BBB222")).toBeInTheDocument();
+    // GoPass identity (D-38): each digital ticket carries a QR with its code.
+    expect(screen.getByRole("img", { name: "Código QR de la entrada TKT-AAA111" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Código QR de la entrada TKT-BBB222" })).toBeInTheDocument();
     const [, init] = purchases(fetchMock)[0] ?? [];
     expect(new Headers(init?.headers).get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.parse(String(init?.body))).toEqual({ seat_ids: ["PLATEA-1", "PLATEA-2"] });

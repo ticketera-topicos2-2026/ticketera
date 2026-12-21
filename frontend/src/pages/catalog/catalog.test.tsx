@@ -82,6 +82,28 @@ describe("public catalog /events", () => {
     });
   });
 
+  it("filters by type with one tap on a category and shows which one is active", async () => {
+    // Req catalog/event-browsing: The public catalog can be filtered by type (GoPass identity, D-38: categories with
+    // icons).
+    const fetchMock = stubFetch(() => json(page([publicEvent()], 1)));
+    const user = userEvent.setup();
+
+    await renderApp("/events", new FakeAuthClient());
+    await screen.findByRole("heading", { name: "Noche de Tango en el Puerto" });
+    const categories = screen.getByRole("group", { name: "Categorías" });
+    expect(within(categories).getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(within(categories).getByRole("button", { name: "Festivales" }));
+
+    await waitFor(() => {
+      const last = new URL(String(callsTo(fetchMock, "/api/catalog/events").at(-1)?.[0]));
+      expect(last.searchParams.get("type")).toBe("FESTIVAL");
+      expect(last.searchParams.get("offset")).toBe("0");
+    });
+    expect(within(categories).getByRole("button", { name: "Festivales" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Tipo")).toHaveValue("FESTIVAL");
+  });
+
   it("pages through the results", async () => {
     // Req catalog/event-browsing: The public catalog is paginated.
     const fetchMock = stubFetch((url) =>

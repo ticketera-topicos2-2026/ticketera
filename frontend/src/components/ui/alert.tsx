@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 /** Alert of shadcn/ui: an error or a notice shown in place of, or above, the content. */
-const alertVariants = cva("relative w-full rounded-lg border px-4 py-3 text-sm", {
+const alertVariants = cva("relative w-full rounded-2xl border px-4 py-3 text-sm", {
   variants: {
     variant: {
       default: "border-border bg-surface text-foreground",

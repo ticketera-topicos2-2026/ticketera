@@ -31,8 +31,8 @@ function Header() {
   const items = NAV_ITEMS.filter((item) => !item.roles || item.roles.some((role) => session?.roles.includes(role)));
 
   return (
-    <header className="border-b border-border bg-surface/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
+    <header className="glass sticky top-0 z-30 border-b border-white/60 shadow-[0_1px_0_rgb(17_24_39/4%)]">
+      <div className="mx-auto flex h-18 max-w-6xl items-center gap-6 px-4">
         <NavLink to="/events" className="flex items-center gap-2" aria-label="GoPass, inicio">
           <Logo size={32} />
           <span className="font-heading text-2xl font-extrabold tracking-tight">
@@ -47,8 +47,8 @@ function Header() {
               end={item.to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground",
-                  isActive && "bg-accent text-accent-foreground",
+                  "whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-white hover:text-foreground",
+                  isActive && "bg-white text-primary shadow-card",
                 )
               }
             >
@@ -96,11 +96,22 @@ export function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4">
+      <main className="animate-rise mx-auto w-full max-w-6xl flex-1 px-4">
         <Outlet />
       </main>
-      <footer className="py-8 text-center text-sm text-muted-foreground">
-        Viví tus eventos. Conseguí tus entradas.
+      <footer className="mt-12 border-t border-border/70 bg-white/60">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8">
+          <div className="flex items-center gap-3">
+            <Logo size={36} />
+            <div className="leading-tight">
+              <p className="font-heading text-lg font-extrabold">
+                Go<span className="text-brand">Pass</span>
+              </p>
+              <p className="text-sm text-muted-foreground">Tu próxima salida, a un click.</p>
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">Viví tus eventos. Conseguí tus entradas.</p>
+        </div>
       </footer>
     </div>
   );

@@ -1,4 +1,16 @@
-import { CalendarDays, MapPin } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Drama,
+  LayoutGrid,
+  type LucideIcon,
+  MapPin,
+  Music,
+  Presentation,
+  Sparkles,
+  Tent,
+  Trophy,
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 
@@ -11,9 +23,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { eventImage } from "@/lib/eventImages";
-import { EVENT_TYPE_LABELS, MODALITY_LABELS, formatDate, monthRange, plural } from "@/lib/format";
+import { EVENT_TYPE_LABELS, MODALITY_LABELS, formatDate, formatDayMonth, monthRange, plural } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 6;
+
+/** The categories of the catalog (GoPass identity, D-38: categories with icons); "" is every type. */
+const CATEGORIES: { type: EventType | ""; label: string; icon: LucideIcon }[] = [
+  { type: "", label: "Todos", icon: LayoutGrid },
+  { type: "CONCERT", label: "Conciertos", icon: Music },
+  { type: "FESTIVAL", label: "Festivales", icon: Tent },
+  { type: "THEATER", label: "Teatro", icon: Drama },
+  { type: "SPORTS", label: "Deportes", icon: Trophy },
+  { type: "CONFERENCE", label: "Conferencias", icon: Presentation },
+  { type: "OTHER", label: "Otros", icon: Sparkles },
+];
 
 interface Filters {
   type: EventType | "";
@@ -32,34 +56,36 @@ function catalogQuery({ type, month, offset }: Filters): string {
   return `/api/catalog/events?${params.toString()}`;
 }
 
-/** A card of the catalog (mockup catalog/01): cover, type, date, venue and zones. */
+/** A card of the catalog (mockup catalog/01): a large cover with the date, then type, venue and zones. */
 export function EventCard({ event }: { event: PublicEvent }) {
   return (
-    <article className="flex flex-col overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div className="bg-brand relative aspect-video">
+    <article className="lift group relative flex flex-col overflow-hidden rounded-card border border-white bg-card shadow-card">
+      <div className="bg-brand relative aspect-[16/10] overflow-hidden">
         <img
           src={eventImage(event.type, event.id)}
           alt=""
           loading="lazy"
-          className="absolute inset-0 size-full object-cover"
+          className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" />
-        <Badge className="absolute left-3 top-3 bg-white/90">{EVENT_TYPE_LABELS[event.type]}</Badge>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+        <Badge className="glass absolute left-3 top-3 text-foreground">{EVENT_TYPE_LABELS[event.type]}</Badge>
+        <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-semibold shadow-sm">
+          <CalendarDays className="size-4 text-primary" aria-hidden="true" />
+          {formatDayMonth(event.starts_at)}
+        </span>
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-4">
+      <div className="flex flex-1 flex-col gap-2 p-5">
         <h2 className="font-heading text-lg font-bold leading-tight">
-          <Link to={`/events/${event.id}`} className="hover:text-primary">
+          {/* The link covers the whole card, so a tap anywhere opens the event. */}
+          <Link to={`/events/${event.id}`} className="after:absolute after:inset-0 group-hover:text-primary">
             {event.title}
           </Link>
         </h2>
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <CalendarDays className="size-4" aria-hidden="true" />
-          {formatDate(event.starts_at)}
-        </p>
-        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <MapPin className="size-4" aria-hidden="true" />
+          <MapPin className="size-4 shrink-0" aria-hidden="true" />
           {event.venue.name} · {event.venue.city}
         </p>
+        <p className="text-xs text-muted-foreground">{formatDate(event.starts_at)}</p>
         <ul className="mt-auto flex flex-wrap gap-1.5 pt-2" aria-label="Zonas">
           {event.zones.map((zone) => (
             <li key={zone.code}>
@@ -71,6 +97,35 @@ export function EventCard({ event }: { event: PublicEvent }) {
         </ul>
       </div>
     </article>
+  );
+}
+
+/** The welcome of the catalog, with the slogan of the identity (D-38). */
+function Hero() {
+  return (
+    <div className="relative grid items-center gap-8 overflow-hidden rounded-[28px] border border-white bg-white/70 p-8 shadow-card md:grid-cols-[1.1fr_1fr] md:p-12">
+      <div className="relative z-10">
+        <h1 className="font-heading text-4xl font-extrabold leading-[1.05] tracking-tight md:text-5xl">
+          Viví tus eventos,
+          <span className="text-brand block">conseguí tus entradas.</span>
+        </h1>
+        <p className="mt-4 text-lg text-muted-foreground">Conciertos, festivales, teatro, deportes y mucho más.</p>
+        <Button asChild size="lg" className="mt-6">
+          <a href="#catalogo">
+            Explorá eventos
+            <ArrowRight aria-hidden="true" />
+          </a>
+        </Button>
+      </div>
+      <div className="relative hidden h-72 md:block">
+        <div className="bg-brand absolute -right-16 -top-16 size-72 rounded-full opacity-20 blur-3xl" />
+        <img
+          src="/images/events/concert-1.jpg"
+          alt=""
+          className="absolute inset-0 size-full rounded-[32px] object-cover shadow-[0_24px_60px_-20px_rgb(124_58_237/60%)] [clip-path:polygon(12%_0,100%_0,100%_100%,0_100%)]"
+        />
+      </div>
+    </div>
   );
 }
 
@@ -88,41 +143,77 @@ export function EventsPage() {
     submitted.preventDefault();
     setFilters({ ...draft, offset: 0 });
   };
+  const chooseCategory = (type: EventType | "") => {
+    setDraft((current) => ({ ...current, type }));
+    setFilters((current) => ({ ...current, type, offset: 0 }));
+  };
   const goTo = (offset: number) => setFilters((current) => ({ ...current, offset }));
   const page = events.data;
 
   return (
     <section className="py-8">
-      <h1 className="font-heading text-3xl font-extrabold">Eventos</h1>
-      <p className="mt-1 text-muted-foreground">Encontrá tu próximo show, obra, partido o festival.</p>
+      <Hero />
 
-      <form onSubmit={applyFilters} className="mt-6 flex flex-wrap items-end gap-4 rounded-card bg-card p-4 shadow-card">
-        <div className="flex min-w-44 flex-col gap-1.5">
-          <Label htmlFor="filter-type">Tipo</Label>
-          <Select
-            id="filter-type"
-            value={draft.type}
-            onChange={(changed) => setDraft({ ...draft, type: changed.target.value as EventType | "" })}
-          >
-            <option value="">Todos los tipos</option>
-            {EVENT_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {EVENT_TYPE_LABELS[type]}
-              </option>
-            ))}
-          </Select>
+      <div role="group" aria-label="Categorías" className="mt-8 flex gap-3 overflow-x-auto pb-2">
+        {CATEGORIES.map(({ type, label, icon: Icon }) => {
+          const active = filters.type === type;
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={active}
+              onClick={() => chooseCategory(type)}
+              className={cn(
+                "flex shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-all",
+                active
+                  ? "bg-brand border-transparent text-white shadow-[0_8px_20px_-8px_rgb(124_58_237/60%)]"
+                  : "border-white bg-white text-foreground/80 shadow-card hover:-translate-y-px hover:text-primary",
+              )}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div id="catalogo" className="mt-8 flex scroll-mt-24 flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="font-heading text-2xl font-bold tracking-tight">Próximos eventos</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Encontrá tu próximo show, obra, partido o festival.</p>
         </div>
-        <div className="flex min-w-44 flex-col gap-1.5">
-          <Label htmlFor="filter-month">Mes</Label>
-          <Input
-            id="filter-month"
-            type="month"
-            value={draft.month}
-            onChange={(changed) => setDraft({ ...draft, month: changed.target.value })}
-          />
-        </div>
-        <Button type="submit">Filtrar</Button>
-      </form>
+        <form onSubmit={applyFilters} className="glass flex flex-wrap items-end gap-3 rounded-card p-3 shadow-card">
+          <div className="flex min-w-40 flex-col gap-1">
+            <Label htmlFor="filter-type" className="px-1 text-xs text-muted-foreground">
+              Tipo
+            </Label>
+            <Select
+              id="filter-type"
+              value={draft.type}
+              onChange={(changed) => setDraft({ ...draft, type: changed.target.value as EventType | "" })}
+            >
+              <option value="">Todos los tipos</option>
+              {EVENT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {EVENT_TYPE_LABELS[type]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="flex min-w-40 flex-col gap-1">
+            <Label htmlFor="filter-month" className="px-1 text-xs text-muted-foreground">
+              Mes
+            </Label>
+            <Input
+              id="filter-month"
+              type="month"
+              value={draft.month}
+              onChange={(changed) => setDraft({ ...draft, month: changed.target.value })}
+            />
+          </div>
+          <Button type="submit">Filtrar</Button>
+        </form>
+      </div>
 
       {events.error ? (
         <Alert variant="destructive" className="mt-6">
@@ -143,14 +234,14 @@ export function EventsPage() {
           {page.items.length === 0 ? (
             <p className="py-12 text-center text-muted-foreground">No hay eventos publicados con estos filtros.</p>
           ) : (
-            <div className="mt-3 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-3 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {page.items.map((event) => (
                 <EventCard key={event.id} event={event} />
               ))}
             </div>
           )}
           {page.total > 0 ? (
-            <nav aria-label="Páginas" className="mt-6 flex items-center justify-between gap-4">
+            <nav aria-label="Páginas" className="mt-8 flex items-center justify-between gap-4">
               <Button
                 variant="outline"
                 disabled={page.offset === 0}

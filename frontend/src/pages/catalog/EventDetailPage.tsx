@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin, Ticket, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, MapPin, Ticket, Users } from "lucide-react";
 import { Link, useParams } from "react-router";
 
 import { useAuth } from "@/auth/AuthProvider";
@@ -9,12 +9,12 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { eventImage } from "@/lib/eventImages";
-import { EVENT_TYPE_LABELS, MODALITY_LABELS, formatDate } from "@/lib/format";
+import { EVENT_TYPE_LABELS, MODALITY_LABELS, formatDate, formatDayMonth } from "@/lib/format";
 
 function ZoneSection({ zone }: { zone: Zone }) {
   const headingId = `zone-${zone.code}`;
   return (
-    <section aria-labelledby={headingId} className="rounded-card border border-border bg-card p-4">
+    <section aria-labelledby={headingId} className="rounded-card border border-white bg-card p-5 shadow-card">
       <div className="flex items-center justify-between gap-2">
         <h3 id={headingId} className="font-heading text-lg font-bold">
           {zone.name}
@@ -26,7 +26,7 @@ function ZoneSection({ zone }: { zone: Zone }) {
           <p className="mt-1 text-sm text-muted-foreground">{zone.seat_count} asientos con número</p>
           <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={`Asientos de ${zone.name}`}>
             {(zone.seat_ids ?? []).map((seat) => (
-              <li key={seat} className="rounded-sm bg-muted px-2 py-1 font-mono text-xs">
+              <li key={seat} className="rounded-lg bg-muted px-2 py-1 font-mono text-xs">
                 {seat}
               </li>
             ))}
@@ -74,23 +74,37 @@ export function EventDetailPage() {
 
   return (
     <article className="py-8">
-      <div className="bg-brand relative overflow-hidden rounded-card text-white">
-        <img
-          src={eventImage(data.type, data.id)}
-          alt=""
-          className="absolute inset-0 size-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10" />
-        <div className="relative flex min-h-72 flex-col justify-end p-8">
-          <Badge className="self-start bg-white/90">{EVENT_TYPE_LABELS[data.type]}</Badge>
-          <h1 className="mt-3 font-heading text-4xl font-extrabold drop-shadow">{data.title}</h1>
-          <p className="mt-2 opacity-90">Organiza {data.organizer_name}</p>
+      <Link to="/events" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Todos los eventos
+      </Link>
+      <div className="bg-brand relative mt-3 overflow-hidden rounded-[28px] text-white shadow-[0_30px_60px_-30px_rgb(37_99_235/60%)]">
+        <img src={eventImage(data.type, data.id)} alt="" className="absolute inset-0 size-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/90 via-[#111827]/40 to-transparent" />
+        <div className="relative flex min-h-96 flex-col justify-end gap-3 p-8 md:p-10">
+          <div className="flex flex-wrap gap-2">
+            <Badge className="glass text-foreground">{EVENT_TYPE_LABELS[data.type]}</Badge>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-0.5 text-xs font-semibold text-foreground">
+              <CalendarDays className="size-3.5 text-primary" aria-hidden="true" />
+              {formatDayMonth(data.starts_at)}
+            </span>
+          </div>
+          <h1 className="max-w-3xl font-heading text-4xl font-extrabold leading-tight tracking-tight drop-shadow md:text-5xl">
+            {data.title}
+          </h1>
+          <p className="flex items-center gap-1.5 opacity-90">
+            <MapPin className="size-4" aria-hidden="true" />
+            {data.venue.name} · {data.venue.city} · Organiza {data.organizer_name}
+          </p>
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-6">
-          <p className="whitespace-pre-line">{data.description}</p>
+          <div>
+            <h2 className="font-heading text-xl font-bold">Sobre el evento</h2>
+            <p className="mt-2 whitespace-pre-line leading-relaxed text-foreground/80">{data.description}</p>
+          </div>
           <h2 className="font-heading text-xl font-bold">Zonas</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {data.zones.map((zone) => (
@@ -98,29 +112,35 @@ export function EventDetailPage() {
             ))}
           </div>
         </div>
-        <aside className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card">
-          <p className="flex items-center gap-2">
-            <CalendarDays className="size-5 text-primary" aria-hidden="true" />
+        <aside className="flex h-fit flex-col gap-4 rounded-card border border-white bg-card p-6 shadow-card lg:sticky lg:top-24">
+          <p className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent">
+              <CalendarDays className="size-5 text-secondary" aria-hidden="true" />
+            </span>
             {formatDate(data.starts_at)}
           </p>
-          <p className="flex items-start gap-2">
-            <MapPin className="mt-0.5 size-5 text-primary" aria-hidden="true" />
+          <p className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent">
+              <MapPin className="size-5 text-secondary" aria-hidden="true" />
+            </span>
             <span>
               {data.venue.name} · {data.venue.city}
               {data.venue.address ? <span className="block text-sm text-muted-foreground">{data.venue.address}</span> : null}
             </span>
           </p>
           {data.participants.length > 0 ? (
-            <div className="flex items-start gap-2">
-              <Users className="mt-0.5 size-5 text-primary" aria-hidden="true" />
-              <ul>
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent">
+                <Users className="size-5 text-secondary" aria-hidden="true" />
+              </span>
+              <ul className="pt-2">
                 {data.participants.map((participant) => (
                   <li key={participant.name}>{participant.name}</li>
                 ))}
               </ul>
             </div>
           ) : null}
-          <Button asChild size="lg">
+          <Button asChild size="lg" className="mt-2">
             <Link to={`/events/${data.id}/buy`}>
               <Ticket aria-hidden="true" />
               Elegir asientos

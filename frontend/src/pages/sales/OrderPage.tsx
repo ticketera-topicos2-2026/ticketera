@@ -1,4 +1,5 @@
-import { CircleCheck, Ticket } from "lucide-react";
+import { CircleCheck } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Link, useParams } from "react-router";
 
 import { useApiFetch } from "@/auth/AuthProvider";
@@ -6,7 +7,7 @@ import { readJson, statusOf } from "@/api/http";
 import type { Order } from "@/api/types";
 import { useResource } from "@/api/useResource";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import Logo from "@/components/Logo";
 import { ORDER_STATUS_LABELS, formatArs, formatDate } from "@/lib/format";
 import { EventTitle } from "@/pages/sales/OrdersPage";
 
@@ -45,7 +46,7 @@ export function OrderPage() {
     <section className="mx-auto max-w-2xl py-8">
       <div className="flex items-center gap-3">
         {confirmed ? <CircleCheck className="size-8 text-green-600" aria-hidden="true" /> : null}
-        <h1 className="font-heading text-3xl font-extrabold">
+        <h1 className="font-heading text-3xl font-extrabold tracking-tight">
           {confirmed ? "Compra confirmada" : `Orden ${ORDER_STATUS_LABELS[data.status] ?? data.status}`}
         </h1>
       </div>
@@ -53,18 +54,35 @@ export function OrderPage() {
         <EventTitle eventId={data.event_id} /> · {formatDate(data.created_at)}
       </p>
 
-      <ul className="mt-6 flex flex-col gap-3">
+      <ul className="mt-8 flex flex-col gap-5">
         {data.tickets.map((ticket) => (
-          <li key={ticket.ticket_id} className="flex items-center justify-between gap-3 rounded-card bg-card p-4 shadow-card">
-            <span className="flex items-center gap-2">
-              <Ticket className="size-5 text-primary" aria-hidden="true" />
-              <span>
-                Asiento <span className="font-mono">{ticket.seat_id}</span>
-              </span>
-            </span>
-            <Badge variant="outline" className="font-mono text-sm">
-              {ticket.code}
-            </Badge>
+          <li
+            key={ticket.ticket_id}
+            className="ticket-notch animate-rise grid overflow-hidden rounded-card bg-card shadow-card sm:grid-cols-[1fr_auto]"
+          >
+            <div className="bg-brand flex flex-col justify-between gap-6 p-6 text-white">
+              <div className="flex items-center gap-2">
+                <span className="grid size-8 place-items-center rounded-lg bg-white">
+                  <Logo size={22} />
+                </span>
+                <span className="font-heading font-extrabold">GoPass</span>
+                <span className="ml-auto rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">Entrada</span>
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-widest opacity-75">Asiento</p>
+                <p className="font-heading text-3xl font-extrabold">{ticket.seat_id}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4 border-t-2 border-dashed border-border p-6 sm:flex-col sm:border-l-2 sm:border-t-0">
+              <QRCodeSVG
+                value={ticket.code}
+                size={112}
+                fgColor="#111827"
+                role="img"
+                aria-label={`Código QR de la entrada ${ticket.code}`}
+              />
+              <span className="rounded-full bg-muted px-3 py-1 font-mono text-sm font-semibold">{ticket.code}</span>
+            </div>
           </li>
         ))}
       </ul>

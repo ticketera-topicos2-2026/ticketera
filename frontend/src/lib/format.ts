@@ -35,6 +35,13 @@ const dateFormat = new Intl.DateTimeFormat("es-AR", {
   minute: "2-digit",
 });
 
+const dayMonthFormat = new Intl.DateTimeFormat("es-AR", { timeZone: EVENT_TIME_ZONE, day: "numeric", month: "short" });
+
+/** The short date of a cover, for example "15 nov". */
+export function formatDayMonth(iso: string): string {
+  return dayMonthFormat.format(new Date(iso)).replace(".", "");
+}
+
 const moneyFormat = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
 
 export function formatDate(iso: string): string {

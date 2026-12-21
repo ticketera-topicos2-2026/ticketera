@@ -64,6 +64,52 @@
   color: transparent;
 }
 
+/* Subtle glass of the identity: floating bars and panels over the page. */
+@utility glass {
+  background: rgb(255 255 255 / 72%);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+}
+
+/* Soft entrance of a page or a card, for the feeling of speed of the identity. */
+@utility animate-rise {
+  animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* A card that lifts on hover. */
+@utility lift {
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease;
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 1px 2px rgb(17 24 39 / 4%), 0 16px 40px rgb(124 58 237 / 14%);
+  }
+}
+
+/* The side notches of a printed ticket, cut from a digital ticket. */
+@utility ticket-notch {
+  -webkit-mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .lift {
+    animation: none;
+    transition: none;
+  }
+}
+
 *,
 *::before,
 *::after {

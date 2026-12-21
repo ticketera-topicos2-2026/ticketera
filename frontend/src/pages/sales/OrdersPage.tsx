@@ -1,3 +1,4 @@
+import { Ticket } from "lucide-react";
 import { Link } from "react-router";
 
 import { useApiFetch, useAuth } from "@/auth/AuthProvider";
@@ -30,7 +31,8 @@ export function OrdersPage() {
 
   return (
     <section className="py-8">
-      <h1 className="font-heading text-3xl font-extrabold">Mis compras</h1>
+      <h1 className="font-heading text-3xl font-extrabold tracking-tight">Mis compras</h1>
+      <p className="mt-1 text-muted-foreground">Tu historial de entradas.</p>
       {orders.error ? (
         <Alert variant="destructive" className="mt-6">
           No pudimos cargar tus compras. Probá de nuevo en unos minutos.
@@ -53,10 +55,15 @@ export function OrdersPage() {
         {orders.data?.items.map((order) => (
           <li
             key={order.order_id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-card p-4 shadow-card"
+            className="lift flex flex-wrap items-center justify-between gap-3 rounded-card border border-white bg-card p-4 shadow-card"
           >
-            <span className="font-heading font-bold">
-              <EventTitle eventId={order.event_id} />
+            <span className="flex items-center gap-3">
+              <span className="bg-brand grid size-11 shrink-0 place-items-center rounded-xl text-white">
+                <Ticket className="size-5" aria-hidden="true" />
+              </span>
+              <span className="font-heading font-bold">
+                <EventTitle eventId={order.event_id} />
+              </span>
             </span>
             <div className="flex items-center gap-3">
               <span className="font-semibold">{formatArs(order.total_amount_centavos)}</span>

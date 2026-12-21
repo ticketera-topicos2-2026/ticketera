@@ -95,10 +95,10 @@ export function BuyPage() {
 
   return (
     <section className="py-8">
-      <Link to={`/events/${eventId}`} className="text-sm text-primary underline">
+      <Link to={`/events/${eventId}`} className="text-sm font-medium text-primary hover:underline">
         ← Volver al evento
       </Link>
-      <h1 className="mt-2 font-heading text-3xl font-extrabold">{event.data?.title ?? "Elegí tus asientos"}</h1>
+      <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight md:text-4xl">{event.data?.title ?? "Elegí tus asientos"}</h1>
       {event.data ? (
         <p className="mt-1 text-muted-foreground">
           {formatDate(event.data.starts_at)} · {event.data.venue.name} · {event.data.venue.city}
@@ -119,11 +119,11 @@ export function BuyPage() {
             <p className="py-12 text-center text-muted-foreground">Este evento no tiene asientos a la venta.</p>
           ) : null}
           {byCategory(seats.data ?? []).map(([category, group]) => (
-            <fieldset key={category} className="rounded-card bg-card p-4 shadow-card">
-              <legend className="px-1 font-heading font-bold">
+            <fieldset key={category} className="rounded-card border border-white bg-card p-5 shadow-card">
+              <legend className="rounded-full bg-accent px-3 py-1 font-heading text-sm font-bold text-accent-foreground">
                 {category} · {formatArs(group[0]?.price_centavos ?? 0)}
               </legend>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {group.map((seat) => {
                   const sold = seat.status === "SOLD";
                   const chosen = selected.includes(seat.seat_id);
@@ -136,10 +136,10 @@ export function BuyPage() {
                       aria-label={sold ? `${seat.seat_id}, vendido` : seat.seat_id}
                       onClick={() => toggle(seat.seat_id)}
                       className={cn(
-                        "min-w-20 rounded-md border px-2 py-2 font-mono text-xs transition-colors",
+                        "min-w-20 rounded-xl border px-2.5 py-2 font-mono text-xs font-semibold transition-all duration-150",
                         sold && "cursor-not-allowed border-border bg-muted text-muted-foreground line-through",
-                        !sold && !chosen && "border-primary/40 bg-surface hover:bg-accent",
-                        chosen && "bg-brand border-transparent text-white",
+                        !sold && !chosen && "border-primary/30 bg-surface hover:-translate-y-px hover:border-primary hover:text-primary",
+                        chosen && "bg-brand border-transparent text-white shadow-[0_6px_16px_-6px_rgb(124_58_237/70%)]",
                       )}
                     >
                       {seat.seat_id}
@@ -149,12 +149,28 @@ export function BuyPage() {
               </div>
             </fieldset>
           ))}
-          <p className="text-sm text-muted-foreground">
-            Tocá un asiento para sumarlo o quitarlo. Los tachados ya se vendieron.
-          </p>
+          <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <span className="size-3 rounded border border-primary/40 bg-surface" aria-hidden="true" />
+              Disponible
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="bg-brand size-3 rounded" aria-hidden="true" />
+              Elegido
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-3 rounded bg-muted" aria-hidden="true" />
+              Vendido
+            </span>
+            <span>Tocá un asiento para sumarlo o quitarlo. Los tachados ya se vendieron.</span>
+          </div>
         </div>
 
-        <aside aria-label="Tu compra" className="flex h-fit flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+        <aside
+          aria-label="Tu compra"
+          className="flex h-fit flex-col gap-3 overflow-hidden rounded-card border border-white bg-card p-6 shadow-card lg:sticky lg:top-24"
+        >
+          <div className="bg-brand -mx-6 -mt-6 mb-2 h-1.5" aria-hidden="true" />
           <h2 className="flex items-center gap-2 font-heading text-lg font-bold">
             <ShoppingCart className="size-5 text-primary" aria-hidden="true" />
             Tu compra
@@ -171,9 +187,9 @@ export function BuyPage() {
               ))}
             </ul>
           )}
-          <p className="flex justify-between border-t border-border pt-3 font-semibold">
+          <p className="flex items-baseline justify-between border-t border-dashed border-border pt-3 font-semibold">
             <span>Total</span>
-            <strong>{formatArs(total)}</strong>
+            <strong className="font-heading text-2xl">{formatArs(total)}</strong>
           </p>
           <Button size="lg" disabled={selected.length === 0 || buying} onClick={() => void buy()}>
             {buying ? "Comprando…" : "Comprar"}

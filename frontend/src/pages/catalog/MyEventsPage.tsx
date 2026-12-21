@@ -8,6 +8,7 @@ import { useResource } from "@/api/useResource";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { eventImage } from "@/lib/eventImages";
 import { formatDate } from "@/lib/format";
 
 export function StatusBadge({ status }: { status: ManagedEvent["status"] }) {
@@ -28,7 +29,7 @@ export function MyEventsPage() {
     <section className="py-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-heading text-3xl font-extrabold">Mis eventos</h1>
+          <h1 className="font-heading text-3xl font-extrabold tracking-tight">Mis eventos</h1>
           <p className="mt-1 text-muted-foreground">
             {isAdmin ? "Todos los eventos de la plataforma." : "Tus borradores y tus eventos publicados."}
           </p>
@@ -59,13 +60,16 @@ export function MyEventsPage() {
         {events.data?.items.map((event) => (
           <li
             key={event.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-card p-4 shadow-card"
+            className="lift flex flex-wrap items-center justify-between gap-3 rounded-card border border-white bg-card p-4 shadow-card"
           >
-            <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-4">
+              <img src={eventImage(event.type, event.id)} alt="" loading="lazy" className="size-14 rounded-xl object-cover" />
+              <div className="flex flex-col gap-1">
               <span className="font-heading font-bold">{event.title}</span>
               <span className="text-sm text-muted-foreground">
                 {formatDate(event.starts_at)} · {event.venue.name} · versión {event.version}
               </span>
+              </div>
             </div>
             <div className="flex items-center gap-3">
               <StatusBadge status={event.status} />

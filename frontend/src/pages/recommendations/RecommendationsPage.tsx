@@ -53,12 +53,21 @@ export function RecommendationsPage() {
 
   return (
     <section className="py-8">
-      <h1 className="flex items-center gap-2 font-heading text-3xl font-extrabold">
-        <Sparkles className="size-7 text-secondary" aria-hidden="true" />
-        Para vos
-      </h1>
+      <div className="bg-brand relative overflow-hidden rounded-[28px] p-8 text-white shadow-[0_30px_60px_-30px_rgb(124_58_237/70%)] md:p-10">
+        <Sparkles className="absolute -right-6 -top-6 size-40 opacity-15" aria-hidden="true" />
+        <h1 className="flex items-center gap-2 font-heading text-3xl font-extrabold tracking-tight md:text-4xl">
+          <Sparkles className="size-7" aria-hidden="true" />
+          Para vos
+        </h1>
+        <p className="mt-2 max-w-xl opacity-90">
+          Contanos qué te gusta con tus palabras y te sugerimos los próximos eventos que mejor encajan.
+        </p>
+      </div>
 
-      <form onSubmit={ask} className="mt-6 flex flex-wrap items-end gap-3 rounded-card bg-card p-4 shadow-card">
+      <form
+        onSubmit={ask}
+        className="glass relative mx-4 -mt-7 flex flex-wrap items-end gap-3 rounded-card border border-white p-4 shadow-card md:mx-10"
+      >
         <div className="flex min-w-64 flex-1 flex-col gap-1.5">
           <Label htmlFor="preference">¿Qué te gusta?</Label>
           <Input
@@ -93,15 +102,17 @@ export function RecommendationsPage() {
               {data.items.map((item) => (
                 <article
                   key={item.event_id}
-                  className="flex flex-col gap-2 overflow-hidden rounded-card border border-border bg-card p-4 shadow-card"
+                  className="lift flex flex-col gap-2 overflow-hidden rounded-card border border-white bg-card p-5 shadow-card"
                 >
-                  <img
-                    src={eventImage(item.type, item.event_id)}
-                    alt=""
-                    loading="lazy"
-                    className="-mx-4 -mt-4 mb-1 aspect-video w-[calc(100%+2rem)] max-w-none object-cover"
-                  />
-                  <Badge className="self-start">{EVENT_TYPE_LABELS[item.type]}</Badge>
+                  <div className="relative -mx-5 -mt-5 mb-1">
+                    <img
+                      src={eventImage(item.type, item.event_id)}
+                      alt=""
+                      loading="lazy"
+                      className="aspect-[16/10] w-full object-cover"
+                    />
+                    <Badge className="glass absolute left-3 top-3 text-foreground">{EVENT_TYPE_LABELS[item.type]}</Badge>
+                  </div>
                   <h2 className="font-heading text-lg font-bold leading-tight">{item.title}</h2>
                   <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                     <CalendarDays className="size-4" aria-hidden="true" />
@@ -112,7 +123,10 @@ export function RecommendationsPage() {
                     {item.venue.name} · {item.venue.city}
                   </p>
                   {item.explanation ? (
-                    <p className="rounded-md bg-accent p-2 text-sm text-accent-foreground">{item.explanation}</p>
+                    <p className="flex gap-2 rounded-xl bg-accent p-3 text-sm text-accent-foreground">
+                      <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <span>{item.explanation}</span>
+                    </p>
                   ) : null}
                   <Button asChild variant="outline" size="sm" className="mt-auto self-start">
                     <Link to={`/events/${item.event_id}`}>Ver evento</Link>

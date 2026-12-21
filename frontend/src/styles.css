@@ -87,14 +87,6 @@
   }
 }
 
-/* The side notches of a printed ticket, cut from a digital ticket. */
-@utility ticket-notch {
-  -webkit-mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
-  mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
-}
-
 @keyframes rise {
   from {
     opacity: 0;

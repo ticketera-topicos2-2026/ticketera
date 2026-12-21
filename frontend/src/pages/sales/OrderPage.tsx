@@ -58,8 +58,11 @@ export function OrderPage() {
         {data.tickets.map((ticket) => (
           <li
             key={ticket.ticket_id}
-            className="ticket-notch animate-rise grid overflow-hidden rounded-card bg-card shadow-card sm:grid-cols-[1fr_auto]"
+            className="animate-rise relative grid overflow-hidden rounded-card bg-card shadow-card sm:grid-cols-[1fr_auto]"
           >
+            {/* The side notches of a printed ticket. */}
+            <span className="absolute -left-3 top-1/2 z-10 size-6 -translate-y-1/2 rounded-full bg-background" aria-hidden="true" />
+            <span className="absolute -right-3 top-1/2 z-10 size-6 -translate-y-1/2 rounded-full bg-background" aria-hidden="true" />
             <div className="bg-brand flex flex-col justify-between gap-6 p-6 text-white">
               <div className="flex items-center gap-2">
                 <span className="grid size-8 place-items-center rounded-lg bg-white">

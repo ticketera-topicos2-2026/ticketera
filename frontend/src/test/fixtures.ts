@@ -61,6 +61,7 @@ export const SEATS = [
   { seat_id: "PULLMAN-1", category: "PULLMAN", price_centavos: 900000, status: "AVAILABLE" },
 ];
 
+/** The order as the sales API answers it (OrderResponse): it carries no creation date. */
 export const ORDER = {
   order_id: "order-1",
   event_id: EVENT_ID,
@@ -72,7 +73,6 @@ export const ORDER = {
     { ticket_id: "t-1", seat_id: "PLATEA-1", code: "TKT-AAA111" },
     { ticket_id: "t-2", seat_id: "PLATEA-2", code: "TKT-BBB222" },
   ],
-  created_at: "2026-12-20T15:00:00Z",
 };
 
 export const RECOMMENDATIONS = {

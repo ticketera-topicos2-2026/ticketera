@@ -6,7 +6,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import App from "./App";
+import StatusPage from "@/pages/StatusPage";
 
 const API_BASE_URL = "http://gateway.test:18080";
 const SERVICES = ["catalog", "sales", "payments", "recommendation"] as const;
@@ -63,7 +63,7 @@ describe("status page", () => {
     vi.useFakeTimers();
     stubGateway({ catalog: 200, sales: 200, payments: 200, recommendation: 200 });
 
-    render(<App apiBaseUrl={API_BASE_URL} />);
+    render(<StatusPage apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     for (const service of SERVICES) {
@@ -80,7 +80,7 @@ describe("status page", () => {
     vi.useFakeTimers();
     stubGateway({ catalog: 200, sales: 200, payments: 200, recommendation: 200 });
 
-    render(<App apiBaseUrl={API_BASE_URL} />);
+    render(<StatusPage apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     expect(within(serviceItem("recommendation")).getByText("Recomendaciones de eventos")).toBeInTheDocument();
@@ -91,7 +91,7 @@ describe("status page", () => {
     vi.useFakeTimers();
     const fetchMock = stubGateway({ catalog: 200, sales: 200, payments: 200, recommendation: 200 });
 
-    render(<App apiBaseUrl={API_BASE_URL} />);
+    render(<StatusPage apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     const urls = fetchMock.mock.calls.map(([input]) => String(input));
@@ -108,7 +108,7 @@ describe("status page", () => {
     vi.useFakeTimers();
     stubGateway({ catalog: 200, sales: 503, payments: 200, recommendation: 200 });
 
-    render(<App apiBaseUrl={API_BASE_URL} />);
+    render(<StatusPage apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     expectHealth("sales", "No disponible");
@@ -123,7 +123,7 @@ describe("status page", () => {
     vi.useFakeTimers();
     stubGateway({ catalog: 200, sales: 200, payments: 502, recommendation: 200 });
 
-    render(<App apiBaseUrl={API_BASE_URL} />);
+    render(<StatusPage apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     expectHealth("payments", "No disponible");
@@ -138,7 +138,7 @@ describe("status page", () => {
     vi.useFakeTimers();
     stubGateway({ catalog: 200, sales: "no-answer", payments: 200, recommendation: 200 });
 
-    render(<App apiBaseUrl={API_BASE_URL} />);
+    render(<StatusPage apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     expectHealth("catalog", "Disponible");
@@ -164,7 +164,7 @@ describe("status page", () => {
       recommendation: "network-error",
     });
 
-    render(<App apiBaseUrl={API_BASE_URL} />);
+    render(<StatusPage apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     for (const service of SERVICES) {
@@ -178,7 +178,7 @@ describe("status page", () => {
     vi.useFakeTimers();
     stubGateway({ catalog: 200, sales: 200, payments: "network-error", recommendation: 200 });
 
-    render(<App apiBaseUrl={API_BASE_URL} />);
+    render(<StatusPage apiBaseUrl={API_BASE_URL} />);
     await advance(0);
 
     expectHealth("payments", "No disponible");

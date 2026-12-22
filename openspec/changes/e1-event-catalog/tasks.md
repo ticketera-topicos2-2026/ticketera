@@ -140,12 +140,13 @@
 
 ## 8. Screens (B) [P2]
 
-- [ ] 8.1 Write the Vitest and React Testing Library tests (red) of the five screens against a mocked API: filters
+- [x] 8.1 Write the Vitest and React Testing Library tests (red) of the five screens against a mocked API: filters
   and pagination; the detail with both modalities; "My events" hidden from a `CLIENT`; the form validation, the
   `409` message and the publish errors (EC-14). Verify: the tests fail.
-- [ ] 8.2 Implement the routes and screens on the GoPass base and the `AuthProvider` of #30 (EC-14). Verify: the
+- [x] 8.2 Implement the routes and screens on the GoPass base and the `AuthProvider` of #30 (EC-14). Verify: the
   tests of 8.1 pass; ESLint and `tsc --noEmit` pass; the flow works by hand in a browser, recorded with screenshots
   in the team log.
+  Done: screenshots in `docs/bitacora/2026-12-22-e1-frontend.md`.
 
 ## 9. Documentation and team log (B)
 

@@ -26,6 +26,8 @@ interface AuthContextValue {
   /** Completes the callback and returns the address to go back to. */
   completeSignIn: (url: string) => Promise<string>;
   signOut: () => Promise<void>;
+  /** True from "Cerrar sesión" until the browser leaves for the identity service's end-session endpoint. */
+  signingOut: boolean;
   apiFetch: ApiFetch;
 }
 
@@ -83,6 +85,7 @@ export function AuthProvider({
 }) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [latest] = useState(() => new Latest());
   const location = useLocation();
   const currentPage = location.pathname + location.search;
@@ -167,17 +170,31 @@ export function AuthProvider({
     [client],
   );
 
+  // Signing out holds the redirect lock: without it, a guarded page sees no session and redirects to sign in, and the
+  // still-open identity session signs the user back in before the end-session form is posted.
   const signOut = useCallback(async () => {
     const current = latest.session();
+    const locked = latest.startRedirect();
+    setSigningOut(true);
+    latest.setSession(null);
     setSession(null);
-    if (current) {
+    if (!current) {
+      setSigningOut(false);
+      if (locked) latest.endRedirect();
+      return;
+    }
+    try {
       await client.signOut(current);
+    } catch (error) {
+      setSigningOut(false);
+      if (locked) latest.endRedirect();
+      throw error;
     }
   }, [client, latest]);
 
   const value = useMemo(
-    () => ({ session, ready, apiBaseUrl, signIn, completeSignIn, signOut, apiFetch }),
-    [session, ready, apiBaseUrl, signIn, completeSignIn, signOut, apiFetch],
+    () => ({ session, ready, apiBaseUrl, signIn, completeSignIn, signOut, signingOut, apiFetch }),
+    [session, ready, apiBaseUrl, signIn, completeSignIn, signOut, signingOut, apiFetch],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

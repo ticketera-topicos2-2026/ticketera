@@ -67,9 +67,10 @@ All lint, type checks, and tests run inside Docker containers (D-12).
 - [x] 6.2 `test(frontend): require seat selector grid, cart summary, and purchase flow` (Deferred: team agreed to implement full React purchase screens in a dedicated Stage I change after Nov 25 bootstrap baseline; done by B (D-45))
   - Vitest + React Testing Library tests for `/events/:eventId/buy` and `/orders/:orderId`.
   - Test seat selection, price calculation in ARS, idempotency key generation, and purchase submission.
-- [ ] 6.3 `feat(frontend): implement seat selection grid and order confirmation views` (Deferred: team agreed to implement full React purchase screens in a dedicated Stage I change after Nov 25 bootstrap baseline)
+- [x] 6.3 `feat(frontend): implement seat selection grid and order confirmation views` (Deferred: team agreed to implement full React purchase screens in a dedicated Stage I change after Nov 25 bootstrap baseline)
   - React components with Tailwind CSS and shadcn/ui.
   - Routing and API integration with `/api/sales`.
+  - Done by B (D-45): screenshots in `docs/bitacora/2026-12-22-e1-frontend.md`.
 
 ## 7. Architecture Enforcement, ADRs and Documentation
 

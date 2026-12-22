@@ -14,7 +14,7 @@ import { postToEndSession } from "@/auth/endSession";
 import { RequireRole } from "@/auth/guards";
 import { platformRoles, safeReturnTo } from "@/auth/roles";
 import { ADMIN_SESSION, CLIENT_SESSION, FakeAuthClient, OWNER_SESSION } from "@/test/fakeAuthClient";
-import { API_BASE_URL, apiCalls, renderApp, stubFetch } from "@/test/renderApp";
+import { API_BASE_URL, apiCalls, json, renderApp, stubFetch } from "@/test/renderApp";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -345,6 +345,22 @@ describe("sign-out (task 2.11)", () => {
     expect(client.signOut).toHaveBeenCalledWith(CLIENT_SESSION);
     expect(await screen.findByRole("button", { name: "Iniciar sesión" })).toBeInTheDocument();
     expect(screen.queryByText(CLIENT_SESSION.name)).not.toBeInTheDocument();
+  });
+
+  it("signs out from a guarded page without starting a new sign-in", async () => {
+    // Req: Signing out ends the session at the identity service. Scenario: User signs out. Found in the browser: on
+    // "Mis eventos" the guard saw no session and redirected to sign in again, and the identity session signed the
+    // EVENT_OWNER back in.
+    stubFetch(() => json({ items: [], total: 0, limit: 100, offset: 0 }));
+    const client = new FakeAuthClient(OWNER_SESSION);
+    const user = userEvent.setup();
+
+    await renderApp("/manage/events", client);
+    await user.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
+
+    expect(client.signOut).toHaveBeenCalledWith(OWNER_SESSION);
+    expect(client.signIn).not.toHaveBeenCalled();
+    expect(await screen.findByText("Cerrando sesión…")).toBeInTheDocument();
   });
 
   it("posts a form to the end-session endpoint with the token in the body, never in the address", () => {

@@ -19,16 +19,19 @@ function Waiting({ text }: { text: string }) {
  * inside renders, so no protected API call is made (Req: Pages are guarded by session).
  */
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { session, ready, signIn } = useAuth();
+  const { session, ready, signIn, signingOut } = useAuth();
   const location = useLocation();
   const returnTo = location.pathname + location.search;
 
   useEffect(() => {
-    if (ready && !session) {
+    if (ready && !session && !signingOut) {
       void signIn(returnTo);
     }
-  }, [ready, session, returnTo, signIn]);
+  }, [ready, session, signingOut, returnTo, signIn]);
 
+  if (signingOut) {
+    return <Waiting text="Cerrando sesión…" />;
+  }
   if (!session) {
     return <Waiting text={ready ? "Redirigiendo al inicio de sesión…" : "Cargando…"} />;
   }
